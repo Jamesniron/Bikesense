@@ -1,116 +1,132 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
-import { delay } from 'rxjs/operators';
+import { map, catchError, switchMap } from 'rxjs/operators';
 import { Bike } from '../models/models';
-import { MockDbService } from './mock-db.service';
-import { NotificationService } from './notification.service';
+import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class SellerService {
-  private db = inject(MockDbService);
-  // Using injector for NotificationService if needed to avoid circular dependency
-  // but we can inject it directly if no circular deps exist.
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = `${environment.apiUrl}/bikes`;
 
   getSellerBikes(sellerId: number): Observable<Bike[]> {
-    const bikes = this.db.getBikes().filter(b => b.sellerId === sellerId);
-    return of(bikes).pipe(delay(300));
+    const params = new HttpParams().set('sellerId', String(sellerId));
+    return this.http.get<Bike[]>(this.baseUrl, { params }).pipe(
+      map(bikes => bikes ?? []),
+      catchError(() => of([]))
+    );
+  }
+
+  getBikeById(id: number): Observable<Bike | undefined> {
+    return this.http.get<Bike>(`${this.baseUrl}/${id}`).pipe(
+      catchError(() => of(undefined))
+    );
   }
 
   createBike(data: any): Observable<Bike> {
-    const bikes = this.db.getBikes();
-    const currentUser = JSON.parse(localStorage.getItem('bs_user') || 'null');
-    
-    const newBike: Bike = {
-      ...data,
-      id: bikes.length > 0 ? Math.max(...bikes.map(b => b.id)) + 1 : 1,
-      sellerId: currentUser?.userId || 2,
-      sellerName: currentUser?.fullName || 'Rushan Perera',
-      sellerPhone: currentUser?.phoneNumber || '+94719876543',
-      isSuspicious: false, // We could add logic for this
-      createdDate: new Date().toISOString(),
-      status: 'Pending',
-      views: 0,
-      wishlistCount: 0,
-      enquiries: []
-    };
-
-    bikes.push(newBike);
-    this.db.setBikes(bikes);
-    this.db.logActivity(newBike.sellerId, newBike.sellerName, 'Listing Created', `Created listing for ${newBike.title}`);
-    return of(newBike).pipe(delay(500));
+    return this.http.post<Bike>(this.baseUrl, this.toApiPayload(data));
   }
 
-  updateBike(id: number, data: Partial<Bike>): Observable<Bike> {
-    const bikes = this.db.getBikes();
-    const index = bikes.findIndex(b => b.id === id);
-    if (index === -1) return of({} as Bike);
-    
-    const updatedBike = { ...bikes[index], ...data };
-    bikes[index] = updatedBike;
-    this.db.setBikes(bikes);
-    this.db.logActivity(updatedBike.sellerId, updatedBike.sellerName, 'Listing Updated', `Updated listing for ${updatedBike.title}`);
-    return of(updatedBike).pipe(delay(500));
+  updateBike(id: number, data: any): Observable<Bike> {
+    return this.http.put<Bike>(`${this.baseUrl}/${id}`, this.toApiPayload(data));
   }
 
   deleteBike(id: number): Observable<void> {
-    let bikes = this.db.getBikes();
-    const bike = bikes.find(b => b.id === id);
-    bikes = bikes.filter(b => b.id !== id);
-    this.db.setBikes(bikes);
-    if (bike) {
-      this.db.logActivity(bike.sellerId, bike.sellerName, 'Listing Deleted', `Deleted listing for ${bike.title}`);
-    }
-    return of(undefined).pipe(delay(400));
+    return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }
 
-  duplicateBike(id: number): Observable<Bike> {
-    const bikes = this.db.getBikes();
-    const original = bikes.find(b => b.id === id);
-    if (!original) return of({} as Bike);
+  /** Sellers may mark their own listing Sold/Archived; approval stays with admins. */
+  updateStatus(id: number, status: string): Observable<Bike> {
+    return this.http.patch<Bike>(`${this.baseUrl}/${id}/status`, { status });
+  }
 
-    const duplicate: Bike = {
-      ...original,
-      id: Math.max(...bikes.map(b => b.id)) + 1,
-      title: `${original.title} (Duplicate)`,
-      createdDate: new Date().toISOString(),
-      views: 0,
-      wishlistCount: 0,
-      status: 'Pending',
-      enquiries: []
-    };
-    bikes.push(duplicate);
-    this.db.setBikes(bikes);
-    this.db.logActivity(duplicate.sellerId, duplicate.sellerName, 'Listing Duplicated', `Duplicated listing ${original.title}`);
-    return of(duplicate).pipe(delay(400));
+  /** Copies an existing listing into a fresh Pending one. */
+  duplicateBike(id: number): Observable<Bike> {
+    return this.getBikeById(id).pipe(
+      switchMap(original => {
+        if (!original) throw new Error('Listing not found');
+        return this.createBike({
+          ...original,
+          title: `${original.title} (Duplicate)`
+        });
+      })
+    );
+  }
+
+  /** Uploads real image files and resolves to their served URLs. */
+  uploadImages(files: File[]): Observable<string[]> {
+    const form = new FormData();
+    files.forEach(file => form.append('files', file, file.name));
+    return this.http.post<string[]>(`${environment.apiUrl}/uploads/images`, form);
   }
 
   getDashboardStats(sellerId: number): Observable<any> {
-    const bikes = this.db.getBikes().filter(b => b.sellerId === sellerId);
-    
-    const stats = {
-      totalListings: bikes.length,
-      activeListings: bikes.filter(b => b.status === 'Active').length,
-      pendingApproval: bikes.filter(b => b.status === 'Pending').length,
-      rejectedListings: bikes.filter(b => b.status === 'Rejected').length,
-      soldBikes: bikes.filter(b => b.status === 'Sold').length,
-      totalViews: bikes.reduce((sum, b) => sum + (b.views || 0), 0)
-    };
+    return this.getSellerBikes(sellerId).pipe(
+      map(bikes => {
+        const stats = {
+          totalListings: bikes.length,
+          activeListings: bikes.filter(b => b.status === 'Active').length,
+          pendingApproval: bikes.filter(b => b.status === 'Pending').length,
+          rejectedListings: bikes.filter(b => b.status === 'Rejected').length,
+          soldBikes: bikes.filter(b => b.status === 'Sold').length,
+          totalViews: bikes.reduce((sum, b) => sum + (b.views || 0), 0)
+        };
 
-    const charts = {
-      monthlyListings: [
-        { month: 'Jan', count: 2 }, { month: 'Feb', count: 4 }, { month: 'Mar', count: 1 },
-        { month: 'Apr', count: 5 }, { month: 'May', count: 3 }, { month: 'Jun', count: 6 }
-      ],
-      bikeViews: [
-        { name: 'Mon', value: 120 }, { name: 'Tue', value: 150 }, { name: 'Wed', value: 90 },
-        { name: 'Thu', value: 200 }, { name: 'Fri', value: 180 }, { name: 'Sat', value: 300 }, { name: 'Sun', value: 250 }
-      ],
-      soldBikesTrend: [
-        { month: 'Jan', count: 1 }, { month: 'Feb', count: 2 }, { month: 'Mar', count: 0 },
-        { month: 'Apr', count: 3 }, { month: 'May', count: 2 }, { month: 'Jun', count: 4 }
-      ]
-    };
+        return { stats, charts: this.buildCharts(bikes) };
+      })
+    );
+  }
 
-    return of({ stats, charts }).pipe(delay(300));
+  /** Derives simple month/day series from real listing data. */
+  private buildCharts(bikes: Bike[]) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    const monthlyListings = months.map((month, index) => ({
+      month,
+      count: bikes.filter(b => new Date(b.createdDate).getMonth() === index).length
+    }));
+
+    const soldBikesTrend = months.map((month, index) => ({
+      month,
+      count: bikes.filter(b => b.status === 'Sold' && new Date(b.createdDate).getMonth() === index).length
+    }));
+
+    const bikeViews = bikes
+      .slice(0, 7)
+      .map(b => ({ name: b.model || b.title, value: b.views || 0 }));
+
+    return { monthlyListings, bikeViews, soldBikesTrend };
+  }
+
+  /** Maps the wizard's form shape onto the API's BikeCreateDto contract. */
+  private toApiPayload(data: any) {
+    return {
+      title: data.title,
+      brand: data.brand,
+      model: data.model,
+      variant: data.variant ?? null,
+      bikeType: data.bikeType ?? 'Motorbikes',
+      year: data.year,
+      regYear: data.regYear ?? null,
+      mileage: data.mileage,
+      engineCC: data.engineCC,
+      fuelType: data.fuelType ?? 'Petrol',
+      transmission: data.transmission ?? 'Manual',
+      color: data.color ?? 'Black',
+      price: data.price,
+      condition: data.condition ?? 'Good',
+      ownerCount: data.ownerCount ?? 1,
+      insurance: data.insurance ?? 'Third Party',
+      registration: data.registration ?? 'Registered',
+      serviceHistory: data.serviceHistory ?? 'None',
+      accidentHistory: data.accidentHistory ?? 'None',
+      description: data.description ?? null,
+      location: data.location,
+      chassisNumber: data.chassisNumber ?? null,
+      engineNumber: data.engineNumber ?? null,
+      imageUrls: data.imageUrls ?? [],
+      additionalFeatures: data.additionalFeatures ?? []
+    };
   }
 }

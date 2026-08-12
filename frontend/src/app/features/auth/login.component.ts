@@ -34,6 +34,9 @@ import { AuthService } from '../../services/auth.service';
         <input type="password" class="form-control" id="login-password"
                [(ngModel)]="password" name="password" placeholder="••••••••" required>
       </div>
+      <div class="text-right mb-3">
+        <a routerLink="/auth/forgot-password" class="text-sm" id="link-forgot-password">Forgot password?</a>
+      </div>
       <button type="submit" class="btn btn-primary w-full btn-lg" id="btn-login" [disabled]="loading()">
         @if (loading()) { <span class="spinner"></span> Signing in... }
         @else { Sign In }
@@ -68,7 +71,7 @@ export class LoginComponent {
 
   fillDemo(role: string) {
     const demos: Record<string, { email: string, password: string }> = {
-      buyer:  { email: 'admin@bikesense.lk', password: 'AdminPass123!' },
+      buyer:  { email: 'buyer@bikesense.lk', password: 'BuyerPass123!' },
       seller: { email: 'seller@bikesense.lk', password: 'SellerPass123!' },
       admin:  { email: 'admin@bikesense.lk', password: 'AdminPass123!' },
     };

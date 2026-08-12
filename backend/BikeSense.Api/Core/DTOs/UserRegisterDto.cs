@@ -19,5 +19,9 @@ namespace BikeSense.Api.Core.DTOs
         public string? PhoneNumber { get; set; }
 
         public string Role { get; set; } = "Buyer"; // Buyer, Seller, Dealer
+
+        // Local password-recovery challenge (no email transport in this deployment)
+        public string? SecurityQuestion { get; set; }
+        public string? SecurityAnswer { get; set; }
     }
 }

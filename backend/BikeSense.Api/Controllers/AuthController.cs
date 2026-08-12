@@ -48,6 +48,13 @@ namespace BikeSense.Api.Controllers
             user.PasswordHash = _passwordHasher.HashPassword(user, dto.Password);
             user.Roles.Add(role);
 
+            // Store the recovery challenge so this account can self-serve a reset later
+            if (!string.IsNullOrWhiteSpace(dto.SecurityQuestion) && !string.IsNullOrWhiteSpace(dto.SecurityAnswer))
+            {
+                user.SecurityQuestion = dto.SecurityQuestion;
+                user.SecurityAnswerHash = _passwordHasher.HashPassword(user, NormalizeAnswer(dto.SecurityAnswer));
+            }
+
             // If registering as a Dealer, seed empty dealer metrics
             if (dto.Role.Equals("Dealer", StringComparison.OrdinalIgnoreCase))
             {
@@ -67,6 +74,7 @@ namespace BikeSense.Api.Controllers
             return CreatedAtAction(nameof(Login), new AuthResponseDto
             {
                 Token = token,
+                UserId = user.Id,
                 Email = user.Email,
                 FullName = user.FullName,
                 Role = dto.Role
@@ -88,6 +96,12 @@ namespace BikeSense.Api.Controllers
                 return Unauthorized("Invalid password credentials.");
             }
 
+            // Suspending an account from the admin panel must actually block sign-in
+            if (user.Status.Equals("Suspended", StringComparison.OrdinalIgnoreCase))
+            {
+                return Unauthorized("This account has been suspended. Please contact support.");
+            }
+
             var token = _tokenService.CreateToken(user);
 
             // Get primary role name
@@ -100,10 +114,54 @@ namespace BikeSense.Api.Controllers
             return Ok(new AuthResponseDto
             {
                 Token = token,
+                UserId = user.Id,
                 Email = user.Email,
                 FullName = user.FullName,
                 Role = roleName
             });
         }
+
+        /// <summary>
+        /// Step 1 of the offline password reset: hand back the account's security
+        /// question so the client can challenge the user.
+        /// </summary>
+        [HttpPost("forgot-password/lookup")]
+        public async Task<ActionResult<ForgotPasswordLookupResultDto>> ForgotPasswordLookup(ForgotPasswordLookupDto dto)
+        {
+            var user = await _userRepository.GetUserByEmailAsync(dto.Email);
+            if (user == null || string.IsNullOrEmpty(user.SecurityQuestion))
+            {
+                return NotFound("No security question is set up for this account.");
+            }
+
+            return Ok(new ForgotPasswordLookupResultDto { SecurityQuestion = user.SecurityQuestion });
+        }
+
+        /// <summary>Step 2: verify the answer and set the new password.</summary>
+        [HttpPost("reset-password")]
+        public async Task<IActionResult> ResetPassword(ResetPasswordDto dto)
+        {
+            var user = await _userRepository.GetUserByEmailAsync(dto.Email);
+            if (user == null || string.IsNullOrEmpty(user.SecurityAnswerHash))
+            {
+                return BadRequest("Password reset is not available for this account.");
+            }
+
+            var check = _passwordHasher.VerifyHashedPassword(
+                user, user.SecurityAnswerHash, NormalizeAnswer(dto.SecurityAnswer));
+
+            if (check == PasswordVerificationResult.Failed)
+            {
+                return Unauthorized("That answer doesn't match our records.");
+            }
+
+            user.PasswordHash = _passwordHasher.HashPassword(user, dto.NewPassword);
+            await _userRepository.SaveAsync();
+
+            return Ok(new { message = "Password updated successfully." });
+        }
+
+        /// <summary>Answers are compared case- and whitespace-insensitively.</summary>
+        private static string NormalizeAnswer(string answer) => answer.Trim().ToLowerInvariant();
     }
 }

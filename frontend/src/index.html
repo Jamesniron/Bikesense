@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Required for deep links: without it, refreshing /admin/motorcycles makes the
+       browser request /admin/main.js instead of /main.js and the page renders blank. -->
+  <base href="/">
   <title>BikeSense — Sri Lanka's AI Motorcycle Marketplace</title>
   <meta name="description" content="BikeSense is Sri Lanka's first AI-powered used motorcycle marketplace. Get fair price predictions, fraud detection, and smart recommendations.">
   <meta name="viewport" content="width=device-width, initial-scale=1">

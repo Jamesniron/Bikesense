@@ -119,6 +119,19 @@ export interface UserRegister {
   password: string;
   phoneNumber?: string;
   role?: string;
+  securityQuestion?: string;
+  securityAnswer?: string;
+}
+
+// ─── Password Recovery (offline security-question flow) ───────────────────
+export interface ForgotPasswordLookupResult {
+  securityQuestion: string;
+}
+
+export interface ResetPasswordRequest {
+  email: string;
+  securityAnswer: string;
+  newPassword: string;
 }
 
 export interface UserLogin {

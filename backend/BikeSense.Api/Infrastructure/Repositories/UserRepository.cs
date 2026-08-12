@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using BikeSense.Api.Core.Entities;
 using BikeSense.Api.Core.Interfaces;
@@ -31,9 +33,23 @@ namespace BikeSense.Api.Infrastructure.Repositories
                 .FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower());
         }
 
+        public async Task<IEnumerable<User>> GetAllUsersAsync()
+        {
+            return await _context.Users
+                .Include(u => u.Roles)
+                .OrderBy(u => u.Id)
+                .ToListAsync();
+        }
+
         public async Task AddUserAsync(User user)
         {
             await _context.Users.AddAsync(user);
+        }
+
+        public async Task DeleteUserAsync(User user)
+        {
+            _context.Users.Remove(user);
+            await Task.CompletedTask;
         }
 
         public async Task<Role?> GetRoleByNameAsync(string roleName)

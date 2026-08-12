@@ -75,7 +75,7 @@ export class SellerBikesComponent implements OnInit {
     });
 
     if (confirm) {
-      this.sellerService.updateBike(id, { status }).subscribe({
+      this.sellerService.updateStatus(id, status).subscribe({
         next: () => {
           this.toast.success(`Listing status updated to ${status}.`);
           this.loadBikes();

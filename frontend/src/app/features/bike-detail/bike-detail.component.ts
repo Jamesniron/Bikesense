@@ -154,9 +154,8 @@ export class BikeDetailComponent implements OnInit {
   }
 
   getImages(bike: Bike): string[] {
-    return bike.imageUrls?.length ? bike.imageUrls : [
-      `https://images.unsplash.com/photo-1558981359-219d6364c9c8?w=800&auto=format`
-    ];
+    // Only the photos actually uploaded for this listing; placeholder if none.
+    return bike.imageUrls?.length ? bike.imageUrls : ['/bike-placeholder.svg'];
   }
 
   copyContact(phone: string): void {

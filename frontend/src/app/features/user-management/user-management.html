@@ -12,6 +12,8 @@
       <div class="flex justify-center items-center py-12">
         <span class="spinner"></span>
       </div>
+    } @else if (users().length === 0) {
+      <div class="text-center py-12 text-muted">No users found.</div>
     } @else {
       <div class="table-responsive">
         <table class="table">
@@ -30,7 +32,7 @@
             @for (user of users(); track user.id) {
               <tr>
                 <td>#{{ user.id }}</td>
-                <td class="font-bold">{{ user.name }}</td>
+                <td class="font-bold">{{ user.fullName }}</td>
                 <td>{{ user.email }}</td>
                 <td><span class="badge" [class]="getRoleClass(user.role)">{{ user.role }}</span></td>
                 <td>
@@ -38,11 +40,21 @@
                     {{ user.status }}
                   </span>
                 </td>
-                <td>{{ user.joinedDate | date:'shortDate' }}</td>
+                <td>{{ user.createdDate | date:'shortDate' }}</td>
                 <td>
                   <div class="flex justify-center gap-2">
-                    <button class="btn btn-outline btn-sm" (click)="toggleStatus(user)">
+                    <button class="btn btn-outline btn-sm" (click)="openEdit(user)">Edit</button>
+                    <button class="btn btn-outline btn-sm"
+                            [disabled]="isCurrentUser(user)"
+                            [title]="isCurrentUser(user) ? 'You cannot change your own account status' : ''"
+                            (click)="toggleStatus(user)">
                       {{ user.status === 'Active' ? 'Suspend' : 'Activate' }}
+                    </button>
+                    <button class="btn btn-outline btn-sm text-rose"
+                            [disabled]="isCurrentUser(user)"
+                            [title]="isCurrentUser(user) ? 'You cannot delete your own account' : ''"
+                            (click)="deleteUser(user)">
+                      Delete
                     </button>
                   </div>
                 </td>
@@ -54,3 +66,44 @@
     }
   </div>
 </div>
+
+<!-- ─── Edit User Modal ──────────────────────────────────────────────── -->
+@if (editingUser(); as editing) {
+  <div class="modal-overlay animate-in" (click)="closeEdit()">
+    <div class="modal-card card p-6" (click)="$event.stopPropagation()">
+      <h3 class="mb-1">Edit User</h3>
+      <p class="text-muted text-sm mb-4">Updating account #{{ editing.id }}</p>
+
+      <div class="form-group mb-3">
+        <label class="form-label">Full Name</label>
+        <input class="form-control" type="text" [(ngModel)]="editForm.fullName" placeholder="Full name" />
+      </div>
+
+      <div class="form-group mb-3">
+        <label class="form-label">Email</label>
+        <input class="form-control" type="email" [(ngModel)]="editForm.email" placeholder="name@example.com" />
+      </div>
+
+      <div class="form-group mb-3">
+        <label class="form-label">Phone Number</label>
+        <input class="form-control" type="text" [(ngModel)]="editForm.phoneNumber" placeholder="+94 7X XXX XXXX" />
+      </div>
+
+      <div class="form-group mb-4">
+        <label class="form-label">Role</label>
+        <select class="form-control" [(ngModel)]="editForm.role">
+          @for (role of roles; track role) {
+            <option [value]="role">{{ role }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="flex justify-end gap-2">
+        <button class="btn btn-outline" [disabled]="saving()" (click)="closeEdit()">Cancel</button>
+        <button class="btn btn-primary" [disabled]="saving()" (click)="saveEdit()">
+          {{ saving() ? 'Saving…' : 'Save Changes' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -62,6 +62,7 @@ export class AddBikeComponent implements OnInit {
   images = signal<string[]>([]);
   primaryImageIndex = signal<number>(0);
   imageDragOver = signal<boolean>(false);
+  uploadingImages = signal<boolean>(false);
 
   // Step 3 Pricing AI States
   predictedPrice = signal<number>(0);
@@ -120,9 +121,80 @@ export class AddBikeComponent implements OnInit {
     });
   }
 
+  /** When ?id= is present, load that listing and pre-fill every wizard step. */
   private checkEditMode(): void {
     const id = this.route.snapshot.queryParamMap.get('id');
-    // Implement edit logic if needed, simplify for now
+    if (!id) return;
+
+    const bikeId = Number(id);
+    if (Number.isNaN(bikeId)) return;
+
+    this.editMode.set(true);
+    this.bikeId.set(bikeId);
+    this.loading.set(true);
+
+    this.seller.getBikeById(bikeId).subscribe({
+      next: (bike) => {
+        this.loading.set(false);
+        if (!bike) {
+          this.toast.error('That listing could not be found.');
+          this.router.navigate(['/seller/listings']);
+          return;
+        }
+        this.populateForms(bike);
+      },
+      error: () => {
+        this.loading.set(false);
+        this.toast.error('Could not load the listing for editing.');
+        this.router.navigate(['/seller/listings']);
+      }
+    });
+  }
+
+  private populateForms(bike: Bike): void {
+    this.step1Form.patchValue({
+      brand: bike.brand,
+      model: bike.model,
+      variant: bike.variant ?? '',
+      year: bike.year,
+      regYear: bike.regYear ?? bike.year,
+      engineCC: bike.engineCC,
+      fuelType: bike.fuelType,
+      transmission: bike.transmission,
+      color: bike.color
+    });
+
+    this.step2Form.patchValue({
+      mileage: bike.mileage,
+      ownerCount: bike.ownerCount,
+      condition: bike.condition,
+      accidentHistory: bike.accidentHistory,
+      serviceHistory: bike.serviceHistory,
+      insuranceStatus: bike.insurance,
+      regBookAvailable: 'Yes',
+      // Not persisted on the listing; supply a value so the step stays valid
+      licenseExpiry: this.step2Form.get('licenseExpiry')?.value || 'N/A'
+    });
+
+    this.step3Form.patchValue({ price: bike.price });
+    this.step4Form.patchValue({ description: bike.description ?? '' });
+
+    // location is stored as "City, District"; province isn't persisted, so it
+    // is inferred from the district where possible.
+    const [city, district] = (bike.location || '').split(',').map(part => part.trim());
+    const province = this.provinceForDistrict(district);
+    this.step5Form.patchValue({ province, district: district ?? '', city: city ?? '' });
+
+    this.images.set([...(bike.imageUrls ?? [])]);
+    this.additionalFeatures.set([...(bike.additionalFeatures ?? [])]);
+    this.predictedPrice.set(bike.price);
+  }
+
+  private provinceForDistrict(district?: string): string {
+    if (!district) return '';
+    const match = Object.entries(this.districtsByProvince)
+      .find(([, districts]) => districts.includes(district));
+    return match ? match[0] : '';
   }
 
   get models(): string[] {
@@ -183,32 +255,44 @@ export class AddBikeComponent implements OnInit {
   onImageDrop(event: DragEvent): void {
     event.preventDefault();
     this.imageDragOver.set(false);
-    if (event.dataTransfer?.files) this.addSimulatedImages(event.dataTransfer.files);
+    if (event.dataTransfer?.files) this.uploadImages(event.dataTransfer.files);
   }
   onImageSelect(event: Event): void {
     const input = event.target as HTMLInputElement;
-    if (input.files) this.addSimulatedImages(input.files);
+    if (input.files) this.uploadImages(input.files);
+    // Reset so picking the same file again still fires a change event
+    input.value = '';
   }
-  private addSimulatedImages(files: FileList): void {
-    const list = this.images();
-    const brand = this.step1Form.get('brand')?.value || 'Honda';
-    const fallbacks: Record<string, string[]> = {
-      'Honda':  ['https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=600&auto=format'],
-      'Yamaha': ['https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?w=600&auto=format'],
-      'Bajaj':  ['https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=600&auto=format'],
-      'Suzuki': ['https://images.unsplash.com/photo-1609630875171-b1321377ee65?w=600&auto=format']
-    };
-    const brandPics = fallbacks[brand] || ['https://images.unsplash.com/photo-1558981359-219d6364c9c8?w=600&auto=format'];
-    
-    for (let i = 0; i < files.length; i++) {
-      list.push(brandPics[(list.length + i) % brandPics.length]);
+
+  /** Sends the chosen photos to the API and keeps the returned URLs. */
+  private uploadImages(fileList: FileList): void {
+    const files = Array.from(fileList).filter(file => file.type.startsWith('image/'));
+    if (files.length === 0) {
+      this.toast.error('Please choose image files only (JPG, PNG, WEBP or GIF).');
+      return;
     }
-    this.images.set([...list]);
+
+    this.uploadingImages.set(true);
+    this.seller.uploadImages(files).subscribe({
+      next: (urls) => {
+        this.images.set([...this.images(), ...urls]);
+        this.uploadingImages.set(false);
+        this.toast.success(`${urls.length} photo${urls.length === 1 ? '' : 's'} uploaded.`);
+      },
+      error: (err) => {
+        this.uploadingImages.set(false);
+        this.toast.error(err?.error || 'Image upload failed. Please try again.');
+      }
+    });
   }
+
   deleteImage(index: number): void {
-    const list = this.images();
+    const list = [...this.images()];
     list.splice(index, 1);
-    this.images.set([...list]);
+    this.images.set(list);
+    if (this.primaryImageIndex() >= list.length) {
+      this.primaryImageIndex.set(0);
+    }
   }
 
   private calculateAiPrice(): void {
@@ -266,17 +350,24 @@ export class AddBikeComponent implements OnInit {
       price: s3.price, condition: s2.condition, ownerCount: s2.ownerCount,
       insurance: s2.insuranceStatus, registration: 'Registered', serviceHistory: s2.serviceHistory,
       accidentHistory: s2.accidentHistory, description: s4.description, location: `${s5.city}, ${s5.district}`,
-      imageUrls: this.images().length ? this.images() : ['https://images.unsplash.com/photo-1558981359-219d6364c9c8?w=600&auto=format'],
-      documents: this.documents(), additionalFeatures: this.additionalFeatures()
+      imageUrls: this.images(),
+      additionalFeatures: this.additionalFeatures()
     };
 
-    this.seller.createBike(bikeData).subscribe({
+    const isEdit = this.editMode();
+    const request$ = isEdit
+      ? this.seller.updateBike(this.bikeId()!, bikeData)
+      : this.seller.createBike(bikeData);
+
+    request$.subscribe({
       next: () => {
-        this.toast.success('Listing submitted successfully! Pending admin approval.');
+        this.toast.success(isEdit
+          ? 'Listing updated successfully.'
+          : 'Listing submitted successfully! Pending admin approval.');
         this.router.navigate(['/seller/listings']);
       },
       error: () => {
-        this.toast.error('Failed to create listing.');
+        this.toast.error(isEdit ? 'Failed to update listing.' : 'Failed to create listing.');
         this.loading.set(false);
       }
     });

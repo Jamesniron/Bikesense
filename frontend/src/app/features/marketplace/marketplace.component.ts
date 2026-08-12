@@ -118,14 +118,12 @@ export class MarketplaceComponent implements OnInit {
     return map[cond] ?? 'badge-gray';
   }
 
+  /**
+   * The listing's own photo from the database. A listing with no photo shows a
+   * neutral placeholder - never a stock photo of a different motorcycle, which
+   * would misrepresent what is actually for sale.
+   */
   getImageFallback(bike: Bike): string {
-    const fallbacks: Record<string, string> = {
-      'Honda':  'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=600&auto=format',
-      'Yamaha': 'https://images.unsplash.com/photo-1568772585407-9361f9bf3a87?w=600&auto=format',
-      'Bajaj':  'https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=600&auto=format',
-      'Suzuki': 'https://images.unsplash.com/photo-1609630875171-b1321377ee65?w=600&auto=format',
-    };
-    return bike.imageUrls?.[0] || fallbacks[bike.brand] ||
-      'https://images.unsplash.com/photo-1558981359-219d6364c9c8?w=600&auto=format';
+    return bike.imageUrls?.[0] || '/bike-placeholder.svg';
   }
 }

@@ -1,57 +1,58 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
-import { delay } from 'rxjs/operators';
+import { map, catchError } from 'rxjs/operators';
 import { Bike, BikeFilter, PagedResult } from '../models/models';
-import { MockDbService } from './mock-db.service';
+import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class BikeService {
-  private db = inject(MockDbService);
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = `${environment.apiUrl}/bikes`;
 
+  /**
+   * The API returns the full result set; brand/type/price narrowing happens
+   * server-side and the remaining filters + paging are applied here.
+   */
   getBikes(filter: BikeFilter = {}): Observable<PagedResult<Bike>> {
-    let bikes = this.db.getBikes();
+    let params = new HttpParams();
+    if (filter.brand) params = params.set('brand', filter.brand);
+    if (filter.bikeType) params = params.set('type', filter.bikeType);
+    if (filter.maxPrice) params = params.set('maxPrice', String(filter.maxPrice));
 
-    if (filter.brand) bikes = bikes.filter(b => b.brand.toLowerCase() === filter.brand!.toLowerCase());
-    if (filter.bikeType) bikes = bikes.filter(b => b.bikeType.toLowerCase() === filter.bikeType!.toLowerCase());
-    if (filter.minPrice) bikes = bikes.filter(b => b.price >= filter.minPrice!);
-    if (filter.maxPrice) bikes = bikes.filter(b => b.price <= filter.maxPrice!);
-    if (filter.condition) bikes = bikes.filter(b => b.condition.toLowerCase() === filter.condition!.toLowerCase());
-    if (filter.location) bikes = bikes.filter(b => b.location.toLowerCase().includes(filter.location!.toLowerCase()));
-    if (filter.minYear) bikes = bikes.filter(b => b.year >= filter.minYear!);
-    if (filter.maxYear) bikes = bikes.filter(b => b.year <= filter.maxYear!);
-    
-    // Status filter
-    if (filter.status) {
-      bikes = bikes.filter(b => b.status === filter.status);
-    } else {
-      bikes = bikes.filter(b => b.status === 'Active' || !b.status); // Default active only
-    }
+    // Buyers only ever see approved listings unless a status is requested explicitly
+    params = params.set('status', filter.status ?? 'Active');
 
-    // Additional advanced filters for Buyer Module
-    // Note: To support dynamic keyword search from marketplace
-    // we would extend this filter here if 'keyword' is added to BikeFilter
-    
-    const page = filter.page || 1;
-    const limit = filter.limit || 12;
-    const startIndex = (page - 1) * limit;
-    const paginatedItems = bikes.slice(startIndex, startIndex + limit);
+    return this.http.get<Bike[]>(this.baseUrl, { params }).pipe(
+      map(bikes => {
+        let items = bikes ?? [];
 
-    return of({
-      items: paginatedItems,
-      totalRecords: bikes.length,
-      page,
-      limit,
-      totalPages: Math.ceil(bikes.length / limit)
-    }).pipe(delay(300));
+        if (filter.minPrice) items = items.filter(b => b.price >= filter.minPrice!);
+        if (filter.condition) items = items.filter(b => b.condition?.toLowerCase() === filter.condition!.toLowerCase());
+        if (filter.location) items = items.filter(b => b.location?.toLowerCase().includes(filter.location!.toLowerCase()));
+        if (filter.minYear) items = items.filter(b => b.year >= filter.minYear!);
+        if (filter.maxYear) items = items.filter(b => b.year <= filter.maxYear!);
+        if (filter.isVerified) items = items.filter(b => !b.isSuspicious);
+
+        const page = filter.page || 1;
+        const limit = filter.limit || 12;
+        const startIndex = (page - 1) * limit;
+
+        return {
+          items: items.slice(startIndex, startIndex + limit),
+          totalRecords: items.length,
+          page,
+          limit,
+          totalPages: Math.ceil(items.length / limit)
+        };
+      }),
+      catchError(() => of({ items: [], totalRecords: 0, page: 1, limit: filter.limit || 12, totalPages: 0 }))
+    );
   }
 
   getBikeById(id: number): Observable<Bike | undefined> {
-    const bikes = this.db.getBikes();
-    const bike = bikes.find(b => b.id === id);
-    if (bike) {
-      bike.views = (bike.views || 0) + 1;
-      this.db.setBikes(bikes);
-    }
-    return of(bike).pipe(delay(200));
+    return this.http.get<Bike>(`${this.baseUrl}/${id}`).pipe(
+      catchError(() => of(undefined))
+    );
   }
 }

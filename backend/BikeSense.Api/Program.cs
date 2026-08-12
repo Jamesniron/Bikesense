@@ -14,22 +14,26 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
+// wwwroot must exist BEFORE CreateBuilder: WebRootPath is resolved during builder
+// construction, and if the folder is missing at that moment the web root stays null
+// and UseStaticFiles silently serves nothing (uploaded photos would 404).
+Directory.CreateDirectory(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads"));
+
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Database Configuration with Fallback
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-if (!string.IsNullOrEmpty(connectionString))
+// 1. Database Configuration - SQLite file stored alongside the app content root.
+// Deliberately read from a SQLite-specific key: "DefaultConnection" may still hold a
+// legacy SQL Server string (e.g. from dotnet user-secrets) that this provider can't parse.
+var connectionString = builder.Configuration.GetConnectionString("SqliteConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
 {
-    builder.Services.AddDbContext<BikeSenseDbContext>(options =>
-        options.UseSqlServer(connectionString));
-    Console.WriteLine("Database configured: SQL Server");
+    var dbPath = Path.Combine(builder.Environment.ContentRootPath, "bikesense.db");
+    connectionString = $"Data Source={dbPath}";
 }
-else
-{
-    builder.Services.AddDbContext<BikeSenseDbContext>(options =>
-        options.UseInMemoryDatabase("BikeSenseProdDb"));
-    Console.WriteLine("Database configured: In-Memory (Fallback)");
-}
+
+builder.Services.AddDbContext<BikeSenseDbContext>(options =>
+    options.UseSqlite(connectionString));
+Console.WriteLine($"Database configured: SQLite ({connectionString})");
 
 // 2. Repository & Services Dependency Injection
 builder.Services.AddScoped<IBikeRepository, BikeRepository>();
@@ -127,17 +131,9 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<BikeSenseDbContext>();
-    if (!string.IsNullOrEmpty(connectionString))
-    {
-        // Apply pending EF Core migrations against SQL Server
-        context.Database.Migrate();
-    }
-    else
-    {
-        // InMemory provider doesn't support migrations; EnsureCreated applies
-        // the OnModelCreating seeds (e.g. Roles) directly.
-        context.Database.EnsureCreated();
-    }
+
+    // Apply pending EF Core migrations; creates bikesense.db on first run
+    context.Database.Migrate();
 
     // Seed initial users and bikes if DB is empty
     DbInitializer.SeedData(context);
@@ -156,15 +152,34 @@ if (app.Environment.IsDevelopment() || true) // Enable swagger globally for prot
 
 app.UseCors("CorsPolicy");
 
+// Static assets (including uploaded photos) are served before auth so images
+// resolve without a token, and before the endpoints so real files win over the
+// SPA fallback below.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
 
-// Serve the built Angular frontend (copied into wwwroot at image build time)
-// and fall back to index.html for client-side routes that aren't API calls.
-app.UseDefaultFiles();
-app.UseStaticFiles();
-app.MapFallbackToFile("index.html");
+// Deep-link support for the built Angular app: any unmatched path returns
+// index.html so the client router can handle it (e.g. /admin/motorcycles).
+// API and upload paths are excluded so a bad URL there returns a real 404
+// instead of a page of HTML that the caller would try to parse as JSON.
+app.MapFallbackToFile("index.html").Add(builder =>
+{
+    var next = builder.RequestDelegate!;
+    builder.RequestDelegate = async context =>
+    {
+        var path = context.Request.Path;
+        if (path.StartsWithSegments("/api") || path.StartsWithSegments("/uploads"))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+        await next(context);
+    };
+});
 
 app.Run();

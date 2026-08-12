@@ -7,10 +7,32 @@
     </div>
   </div>
 
+  <!-- Status tabs: newly submitted listings land in Pending awaiting approval -->
+  <div class="flex gap-2 mb-4 flex-wrap">
+    @for (tab of tabs; track tab) {
+      <button class="btn btn-sm"
+              [class.btn-primary]="currentTab() === tab"
+              [class.btn-outline]="currentTab() !== tab"
+              (click)="selectTab(tab)">
+        {{ tab }} ({{ countFor(tab) }})
+      </button>
+    }
+    <button class="btn btn-sm btn-ghost" (click)="loadBikes()" title="Reload from server">🔄 Refresh</button>
+  </div>
+
   <div class="card">
     @if (loading()) {
       <div class="flex justify-center items-center py-12">
         <span class="spinner"></span>
+      </div>
+    } @else if (loadError()) {
+      <div class="text-center py-12">
+        <div class="alert alert-error mb-4">{{ loadError() }}</div>
+        <button class="btn btn-outline btn-sm" (click)="loadBikes()">Retry</button>
+      </div>
+    } @else if (bikes().length === 0) {
+      <div class="text-center py-12 text-muted">
+        No {{ currentTab() === 'All' ? '' : currentTab().toLowerCase() }} listings found.
       </div>
     } @else {
       <div class="table-responsive">
@@ -60,6 +82,7 @@
                     @if (bike.status === 'Active') {
                       <button class="btn btn-outline btn-sm text-rose" (click)="rejectBike(bike)">Unpublish</button>
                     }
+                    <button class="btn btn-outline btn-sm text-rose" (click)="deleteBike(bike)">Delete</button>
                   </div>
                 </td>
               </tr>
