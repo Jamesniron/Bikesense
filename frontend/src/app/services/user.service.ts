@@ -1,69 +1,48 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
-import { delay } from 'rxjs/operators';
+import { map, catchError } from 'rxjs/operators';
 import { User } from '../models/models';
-import { MockDbService } from './mock-db.service';
+import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class UserService {
-  private db = inject(MockDbService);
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = `${environment.apiUrl}/users`;
 
   getUsers(): Observable<User[]> {
-    return of(this.db.getUsers()).pipe(delay(300));
+    return this.http.get<User[]>(this.baseUrl).pipe(
+      map(users => users ?? []),
+      catchError(() => of([]))
+    );
   }
 
   getAllUsers(): Observable<User[]> {
     return this.getUsers();
   }
 
-  createUser(data: Omit<User, 'id' | 'createdDate'>): Observable<User> {
-    const users = this.db.getUsers();
-    const newUser: User = {
-      ...data,
-      id: users.length > 0 ? Math.max(...users.map(u => u.id)) + 1 : 1,
-      createdDate: new Date().toISOString()
-    };
-    users.push(newUser);
-    this.db.setUsers(users);
-    this.db.logActivity(1, 'System Administrator', 'User Created', `Created user ${newUser.email}`);
-    return of(newUser).pipe(delay(400));
+  getUserById(id: number): Observable<User | undefined> {
+    return this.http.get<User>(`${this.baseUrl}/${id}`).pipe(
+      catchError(() => of(undefined))
+    );
   }
 
   updateUser(id: number, data: Partial<User>): Observable<User> {
-    const users = this.db.getUsers();
-    const index = users.findIndex(u => u.id === id);
-    if (index === -1) return of({} as User);
-    const updatedUser = { ...users[index], ...data };
-    users[index] = updatedUser;
-    this.db.setUsers(users);
-    this.db.logActivity(1, 'System Administrator', 'User Updated', `Updated user ${updatedUser.email}`);
-    return of(updatedUser).pipe(delay(300));
+    return this.http.put<User>(`${this.baseUrl}/${id}`, {
+      fullName: data.fullName,
+      email: data.email,
+      phoneNumber: data.phoneNumber ?? null,
+      role: data.role ?? null
+    });
   }
 
   updateUserStatus(id: number, isSuspended: boolean): Observable<User> {
-    const status: 'Active' | 'Suspended' = isSuspended ? 'Suspended' : 'Active';
-    const users = this.db.getUsers();
-    const index = users.findIndex(u => u.id === id);
-    if (index === -1) return of({} as User);
-    
-    const updatedUser = { ...users[index], status };
-    users[index] = updatedUser;
-    this.db.setUsers(users);
-    
-    const action = isSuspended ? 'User Suspended' : 'User Activated';
-    this.db.logActivity(1, 'System Administrator', action, `User ${updatedUser.email} status changed to ${status}`);
-    
-    return of(updatedUser).pipe(delay(300));
+    return this.http.patch<User>(`${this.baseUrl}/${id}/status`, {
+      status: isSuspended ? 'Suspended' : 'Active'
+    });
   }
 
   deleteUser(id: number): Observable<void> {
-    let users = this.db.getUsers();
-    const user = users.find(u => u.id === id);
-    users = users.filter(u => u.id !== id);
-    this.db.setUsers(users);
-    if (user) {
-      this.db.logActivity(1, 'System Administrator', 'User Deleted', `Deleted user ${user.email}`);
-    }
-    return of(undefined).pipe(delay(300));
+    return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }
 }

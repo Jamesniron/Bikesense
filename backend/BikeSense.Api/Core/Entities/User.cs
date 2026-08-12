@@ -15,6 +15,13 @@ namespace BikeSense.Api.Core.Entities
         public string? VerificationToken { get; set; }
         public DateTime CreatedDate { get; set; } = DateTime.UtcNow;
 
+        // Admin moderation: Active / Suspended
+        public string Status { get; set; } = "Active";
+
+        // Local (offline) password recovery — no email transport in this deployment
+        public string? SecurityQuestion { get; set; }
+        public string? SecurityAnswerHash { get; set; }
+
         // Navigation Properties
         public ICollection<Role> Roles { get; set; } = new List<Role>();
         public ICollection<Bike> Bikes { get; set; } = new List<Bike>();

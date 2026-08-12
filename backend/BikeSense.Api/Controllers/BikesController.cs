@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using BikeSense.Api.Core.DTOs;
 using BikeSense.Api.Core.Entities;
 using BikeSense.Api.Core.Interfaces;
+using BikeSense.Api.Core.Mapping;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -31,41 +32,12 @@ namespace BikeSense.Api.Controllers
             [FromQuery] string? brand,
             [FromQuery] string? type,
             [FromQuery] decimal? maxPrice,
-            [FromQuery] bool onlyVerified = false)
+            [FromQuery] bool onlyVerified = false,
+            [FromQuery] string? status = null,
+            [FromQuery] int? sellerId = null)
         {
-            var bikes = await _bikeRepository.GetBikesAsync(brand, type, maxPrice, onlyVerified);
-
-            var bikeDtos = bikes.Select(b => new BikeDto
-            {
-                Id = b.Id,
-                Title = b.Title,
-                Brand = b.Brand,
-                Model = b.Model,
-                BikeType = b.BikeType,
-                Year = b.Year,
-                Mileage = b.Mileage,
-                EngineCC = b.EngineCC,
-                FuelType = b.FuelType,
-                Transmission = b.Transmission,
-                Color = b.Color,
-                Price = b.Price,
-                Condition = b.Condition,
-                OwnerCount = b.OwnerCount,
-                Insurance = b.Insurance,
-                Registration = b.Registration,
-                ServiceHistory = b.ServiceHistory,
-                AccidentHistory = b.AccidentHistory,
-                Description = b.Description,
-                Location = b.Location,
-                SellerId = b.SellerId,
-                SellerName = b.Seller?.FullName ?? "Unknown Seller",
-                SellerPhone = b.Seller?.PhoneNumber ?? "None Provided",
-                IsSuspicious = b.IsSuspicious,
-                CreatedDate = b.CreatedDate,
-                ImageUrls = b.BikeImages.Select(img => img.ImageUrl).ToList()
-            });
-
-            return Ok(bikeDtos);
+            var bikes = await _bikeRepository.GetBikesAsync(brand, type, maxPrice, onlyVerified, status, sellerId);
+            return Ok(bikes.Select(BikeMapper.ToDto));
         }
 
         [HttpGet("{id}")]
@@ -77,176 +49,128 @@ namespace BikeSense.Api.Controllers
                 return NotFound("listing not found.");
             }
 
-            var dto = new BikeDto
-            {
-                Id = bike.Id,
-                Title = bike.Title,
-                Brand = bike.Brand,
-                Model = bike.Model,
-                BikeType = bike.BikeType,
-                Year = bike.Year,
-                Mileage = bike.Mileage,
-                EngineCC = bike.EngineCC,
-                FuelType = bike.FuelType,
-                Transmission = bike.Transmission,
-                Color = bike.Color,
-                Price = bike.Price,
-                Condition = bike.Condition,
-                OwnerCount = bike.OwnerCount,
-                Insurance = bike.Insurance,
-                Registration = bike.Registration,
-                ServiceHistory = bike.ServiceHistory,
-                AccidentHistory = bike.AccidentHistory,
-                Description = bike.Description,
-                Location = bike.Location,
-                SellerId = bike.SellerId,
-                SellerName = bike.Seller?.FullName ?? "Unknown Seller",
-                SellerPhone = bike.Seller?.PhoneNumber ?? "None Provided",
-                IsSuspicious = bike.IsSuspicious,
-                CreatedDate = bike.CreatedDate,
-                ImageUrls = bike.BikeImages.Select(img => img.ImageUrl).ToList()
-            };
+            // Detail views drive the seller-facing view counter
+            bike.Views++;
+            await _bikeRepository.SaveAsync();
 
-            return Ok(dto);
+            return Ok(BikeMapper.ToDto(bike));
         }
 
         [Authorize]
         [HttpPost]
         public async Task<ActionResult<BikeDto>> CreateBike(BikeCreateDto dto)
         {
-            var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userIdString) || !int.TryParse(userIdString, out var userId))
+            var userId = GetCurrentUserId();
+            if (userId == null)
             {
                 return Unauthorized();
             }
 
-            var user = await _userRepository.GetUserByIdAsync(userId);
+            var user = await _userRepository.GetUserByIdAsync(userId.Value);
             if (user == null)
             {
                 return Unauthorized("User profile not found.");
             }
 
-            // Simple baseline fraud rules scanner:
-            bool isSuspicious = (dto.Mileage < 500 && (DateTime.UtcNow.Year - dto.Year) > 5) || dto.Price < 50000;
-
-            // AI Fraud Detection Integration
-            try {
-                var valuationReq = new ValuationRequestDto {
-                    Brand = dto.Brand,
-                    Model = dto.Model,
-                    Year = dto.Year,
-                    Mileage = dto.Mileage,
-                    EngineCC = dto.EngineCC,
-                    Condition = dto.Condition,
-                    OwnerCount = dto.OwnerCount,
-                    ServiceHistory = dto.ServiceHistory,
-                    AccidentHistory = dto.AccidentHistory
-                };
-                var aiValuation = await _valuationService.ValuationDiagnosticAsync(valuationReq, dto.Price);
-                
-                // If listed price is suspiciously low compared to AI bargain price (e.g. >30% cheaper)
-                if (aiValuation != null && dto.Price < (aiValuation.SuggestedBargainPrice * 0.70m))
-                {
-                    isSuspicious = true;
-                }
-            } catch (Exception) {
-                // Ignore AI failure and rely on baseline
-            }
-
             var bike = new Bike
             {
-                Title = dto.Title,
-                Brand = dto.Brand,
-                Model = dto.Model,
-                BikeType = dto.BikeType,
-                Year = dto.Year,
-                Mileage = dto.Mileage,
-                EngineCC = dto.EngineCC,
-                FuelType = dto.FuelType,
-                Transmission = dto.Transmission,
-                Color = dto.Color,
-                Price = dto.Price,
-                Condition = dto.Condition,
-                OwnerCount = dto.OwnerCount,
-                Insurance = dto.Insurance,
-                Registration = dto.Registration,
-                ServiceHistory = dto.ServiceHistory,
-                AccidentHistory = dto.AccidentHistory,
-                Description = dto.Description,
-                Location = dto.Location,
-                SellerId = userId,
-                IsSuspicious = isSuspicious
+                SellerId = userId.Value,
+                IsSuspicious = await DetectSuspiciousAsync(dto),
+                Status = "Pending"
             };
 
-            if (dto.ImageUrls != null)
-            {
-                bool isFirst = true;
-                foreach (var url in dto.ImageUrls)
-                {
-                    bike.BikeImages.Add(new BikeImage
-                    {
-                        ImageUrl = url,
-                        IsPrimary = isFirst
-                    });
-                    isFirst = false;
-                }
-            }
-            else
-            {
-                // Fallback image url
-                bike.BikeImages.Add(new BikeImage
-                {
-                    ImageUrl = "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&q=80&w=800",
-                    IsPrimary = true
-                });
-            }
+            ApplyDto(bike, dto);
+            ReplaceImages(bike, dto.ImageUrls);
 
             await _bikeRepository.AddBikeAsync(bike);
-            var result = await _bikeRepository.SaveAsync();
-
-            if (!result)
+            if (!await _bikeRepository.SaveAsync())
             {
                 return BadRequest("Failed to save listing changes.");
             }
 
-            // Create response DTO
-            var outDto = new BikeDto
-            {
-                Id = bike.Id,
-                Title = bike.Title,
-                Brand = bike.Brand,
-                Model = bike.Model,
-                BikeType = bike.BikeType,
-                Year = bike.Year,
-                Mileage = bike.Mileage,
-                EngineCC = bike.EngineCC,
-                FuelType = bike.FuelType,
-                Transmission = bike.Transmission,
-                Color = bike.Color,
-                Price = bike.Price,
-                Condition = bike.Condition,
-                OwnerCount = bike.OwnerCount,
-                Insurance = bike.Insurance,
-                Registration = bike.Registration,
-                ServiceHistory = bike.ServiceHistory,
-                AccidentHistory = bike.AccidentHistory,
-                Description = bike.Description,
-                Location = bike.Location,
-                SellerId = bike.SellerId,
-                SellerName = user.FullName,
-                SellerPhone = user.PhoneNumber ?? "None Provided",
-                IsSuspicious = bike.IsSuspicious,
-                CreatedDate = bike.CreatedDate,
-                ImageUrls = bike.BikeImages.Select(img => img.ImageUrl).ToList()
-            };
+            bike.Seller = user;
+            return CreatedAtAction(nameof(GetBike), new { id = bike.Id }, BikeMapper.ToDto(bike));
+        }
 
-            // Increment Dealer active metrics if applicable
-            if (user.DealerMetric != null)
+        [Authorize]
+        [HttpPut("{id}")]
+        public async Task<ActionResult<BikeDto>> UpdateBike(int id, BikeCreateDto dto)
+        {
+            var bike = await _bikeRepository.GetBikeByIdAsync(id);
+            if (bike == null)
             {
-                // Simple mock bump or tracker integration
+                return NotFound("listing not found.");
             }
 
-            return CreatedAtAction(nameof(GetBike), new { id = bike.Id }, outDto);
+            var authResult = await AuthorizeOwnerOrAdminAsync(bike);
+            if (authResult != null)
+            {
+                return authResult;
+            }
+
+            ApplyDto(bike, dto);
+            bike.IsSuspicious = await DetectSuspiciousAsync(dto);
+
+            // Only swap images when the client actually sent a set, so an edit
+            // that leaves images untouched doesn't wipe the existing gallery.
+            if (dto.ImageUrls != null && dto.ImageUrls.Length > 0)
+            {
+                ReplaceImages(bike, dto.ImageUrls);
+            }
+
+            await _bikeRepository.SaveAsync();
+
+            return Ok(BikeMapper.ToDto(bike));
+        }
+
+        /// <summary>Moderation + lifecycle transitions (Pending/Active/Rejected/Sold/Archived).</summary>
+        [Authorize]
+        [HttpPatch("{id}/status")]
+        public async Task<ActionResult<BikeDto>> UpdateStatus(int id, BikeStatusUpdateDto dto)
+        {
+            var allowed = new[] { "Pending", "Active", "Rejected", "Sold", "Archived" };
+            if (!allowed.Contains(dto.Status, StringComparer.OrdinalIgnoreCase))
+            {
+                return BadRequest($"Status must be one of: {string.Join(", ", allowed)}.");
+            }
+
+            var bike = await _bikeRepository.GetBikeByIdAsync(id);
+            if (bike == null)
+            {
+                return NotFound("listing not found.");
+            }
+
+            var isAdmin = await CurrentUserIsAdminAsync();
+
+            // Approving/rejecting is an admin-only decision; sellers may only
+            // archive or mark their own listing sold.
+            if (!isAdmin)
+            {
+                var authResult = await AuthorizeOwnerOrAdminAsync(bike);
+                if (authResult != null)
+                {
+                    return authResult;
+                }
+
+                var sellerAllowed = new List<string> { "Sold", "Archived", "Pending" };
+
+                // Restoring a listing they had archived is fine - it was approved once
+                // already. Going Pending -> Active would be self-approval, so it isn't.
+                if (bike.Status.Equals("Archived", StringComparison.OrdinalIgnoreCase))
+                {
+                    sellerAllowed.Add("Active");
+                }
+
+                if (!sellerAllowed.Contains(dto.Status, StringComparer.OrdinalIgnoreCase))
+                {
+                    return Forbid();
+                }
+            }
+
+            bike.Status = allowed.First(s => s.Equals(dto.Status, StringComparison.OrdinalIgnoreCase));
+            await _bikeRepository.SaveAsync();
+
+            return Ok(BikeMapper.ToDto(bike));
         }
 
         [Authorize]
@@ -259,25 +183,134 @@ namespace BikeSense.Api.Controllers
                 return NotFound();
             }
 
-            var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(userIdString) || !int.TryParse(userIdString, out var userId))
+            var authResult = await AuthorizeOwnerOrAdminAsync(bike);
+            if (authResult != null)
             {
-                return Unauthorized();
-            }
-
-            var user = await _userRepository.GetUserByIdAsync(userId);
-            bool isAdmin = user?.Roles.Any(r => r.Name.Equals("Administrator", StringComparison.OrdinalIgnoreCase)) ?? false;
-
-            // Restrict deletion to Administrator or listing Owner
-            if (bike.SellerId != userId && !isAdmin)
-            {
-                return Forbid("You do not have authorization to delete this listing.");
+                return authResult;
             }
 
             await _bikeRepository.DeleteBikeAsync(id);
             await _bikeRepository.SaveAsync();
 
             return NoContent();
+        }
+
+        // ─── Helpers ──────────────────────────────────────────────────────────
+
+        private int? GetCurrentUserId()
+        {
+            var userIdString = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (string.IsNullOrEmpty(userIdString) || !int.TryParse(userIdString, out var userId))
+            {
+                return null;
+            }
+            return userId;
+        }
+
+        private async Task<bool> CurrentUserIsAdminAsync()
+        {
+            var userId = GetCurrentUserId();
+            if (userId == null) return false;
+
+            var user = await _userRepository.GetUserByIdAsync(userId.Value);
+            return user?.Roles.Any(r => r.Name.Equals("Administrator", StringComparison.OrdinalIgnoreCase)) ?? false;
+        }
+
+        /// <summary>Returns null when the caller may mutate this listing, otherwise the failing result.</summary>
+        private async Task<ActionResult?> AuthorizeOwnerOrAdminAsync(Bike bike)
+        {
+            var userId = GetCurrentUserId();
+            if (userId == null)
+            {
+                return Unauthorized();
+            }
+
+            if (bike.SellerId == userId.Value)
+            {
+                return null;
+            }
+
+            return await CurrentUserIsAdminAsync() ? null : Forbid();
+        }
+
+        private void ApplyDto(Bike bike, BikeCreateDto dto)
+        {
+            bike.Title = dto.Title;
+            bike.Brand = dto.Brand;
+            bike.Model = dto.Model;
+            bike.Variant = dto.Variant;
+            bike.BikeType = dto.BikeType;
+            bike.Year = dto.Year;
+            bike.RegYear = dto.RegYear;
+            bike.Mileage = dto.Mileage;
+            bike.EngineCC = dto.EngineCC;
+            bike.FuelType = dto.FuelType;
+            bike.Transmission = dto.Transmission;
+            bike.Color = dto.Color;
+            bike.Price = dto.Price;
+            bike.Condition = dto.Condition;
+            bike.OwnerCount = dto.OwnerCount;
+            bike.Insurance = dto.Insurance;
+            bike.Registration = dto.Registration;
+            bike.ServiceHistory = dto.ServiceHistory;
+            bike.AccidentHistory = dto.AccidentHistory;
+            bike.Description = dto.Description;
+            bike.Location = dto.Location;
+            bike.ChassisNumber = dto.ChassisNumber;
+            bike.EngineNumber = dto.EngineNumber;
+            bike.AdditionalFeatures = BikeMapper.SerializeFeatures(dto.AdditionalFeatures);
+        }
+
+        private static void ReplaceImages(Bike bike, string[]? imageUrls)
+        {
+            bike.BikeImages.Clear();
+
+            var urls = imageUrls != null && imageUrls.Length > 0
+                ? imageUrls
+                : new[] { "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&q=80&w=800" };
+
+            var isFirst = true;
+            foreach (var url in urls)
+            {
+                bike.BikeImages.Add(new BikeImage { ImageUrl = url, IsPrimary = isFirst });
+                isFirst = false;
+            }
+        }
+
+        /// <summary>Baseline rules plus an AI cross-check against the ML valuation service.</summary>
+        private async Task<bool> DetectSuspiciousAsync(BikeCreateDto dto)
+        {
+            var isSuspicious = (dto.Mileage < 500 && (DateTime.UtcNow.Year - dto.Year) > 5) || dto.Price < 50000;
+
+            try
+            {
+                var valuationReq = new ValuationRequestDto
+                {
+                    Brand = dto.Brand,
+                    Model = dto.Model,
+                    Year = dto.Year,
+                    Mileage = dto.Mileage,
+                    EngineCC = dto.EngineCC,
+                    Condition = dto.Condition,
+                    OwnerCount = dto.OwnerCount,
+                    ServiceHistory = dto.ServiceHistory,
+                    AccidentHistory = dto.AccidentHistory
+                };
+
+                var aiValuation = await _valuationService.ValuationDiagnosticAsync(valuationReq, dto.Price);
+
+                // Listed far below the AI's bargain estimate is a classic scam signal
+                if (aiValuation != null && dto.Price < (aiValuation.SuggestedBargainPrice * 0.70m))
+                {
+                    isSuspicious = true;
+                }
+            }
+            catch (Exception)
+            {
+                // ML service is optional; fall back to the baseline rules
+            }
+
+            return isSuspicious;
         }
     }
 }

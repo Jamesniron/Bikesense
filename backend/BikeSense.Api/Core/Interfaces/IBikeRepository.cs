@@ -6,7 +6,8 @@ namespace BikeSense.Api.Core.Interfaces
 {
     public interface IBikeRepository
     {
-        Task<IEnumerable<Bike>> GetBikesAsync(string? brand, string? type, decimal? maxPrice, bool onlyVerified);
+        Task<IEnumerable<Bike>> GetBikesAsync(string? brand, string? type, decimal? maxPrice, bool onlyVerified,
+            string? status = null, int? sellerId = null);
         Task<Bike?> GetBikeByIdAsync(int id);
         Task AddBikeAsync(Bike bike);
         Task UpdateBikeAsync(Bike bike);

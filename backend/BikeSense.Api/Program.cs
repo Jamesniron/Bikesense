@@ -16,20 +16,23 @@ using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Database Configuration with Fallback
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-if (!string.IsNullOrEmpty(connectionString))
+// Create wwwroot/uploads up front: WebRootPath is resolved while the host is being
+// built, so the folder must exist before Build() for UseStaticFiles to serve images.
+Directory.CreateDirectory(Path.Combine(builder.Environment.ContentRootPath, "wwwroot", "uploads"));
+
+// 1. Database Configuration - SQLite file stored alongside the app content root.
+// Deliberately read from a SQLite-specific key: "DefaultConnection" may still hold a
+// legacy SQL Server string (e.g. from dotnet user-secrets) that this provider can't parse.
+var connectionString = builder.Configuration.GetConnectionString("SqliteConnection");
+if (string.IsNullOrWhiteSpace(connectionString))
 {
-    builder.Services.AddDbContext<BikeSenseDbContext>(options =>
-        options.UseSqlServer(connectionString));
-    Console.WriteLine("Database configured: SQL Server");
+    var dbPath = Path.Combine(builder.Environment.ContentRootPath, "bikesense.db");
+    connectionString = $"Data Source={dbPath}";
 }
-else
-{
-    builder.Services.AddDbContext<BikeSenseDbContext>(options =>
-        options.UseInMemoryDatabase("BikeSenseProdDb"));
-    Console.WriteLine("Database configured: In-Memory (Fallback)");
-}
+
+builder.Services.AddDbContext<BikeSenseDbContext>(options =>
+    options.UseSqlite(connectionString));
+Console.WriteLine($"Database configured: SQLite ({connectionString})");
 
 // 2. Repository & Services Dependency Injection
 builder.Services.AddScoped<IBikeRepository, BikeRepository>();
@@ -127,17 +130,9 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<BikeSenseDbContext>();
-    if (!string.IsNullOrEmpty(connectionString))
-    {
-        // Apply pending EF Core migrations against SQL Server
-        context.Database.Migrate();
-    }
-    else
-    {
-        // InMemory provider doesn't support migrations; EnsureCreated applies
-        // the OnModelCreating seeds (e.g. Roles) directly.
-        context.Database.EnsureCreated();
-    }
+
+    // Apply pending EF Core migrations; creates bikesense.db on first run
+    context.Database.Migrate();
 
     // Seed initial users and bikes if DB is empty
     DbInitializer.SeedData(context);

@@ -55,6 +55,24 @@ import { AuthService } from '../../services/auth.service';
         <input type="password" class="form-control" id="reg-password"
                [(ngModel)]="form.password" name="password" placeholder="Min. 8 characters" required>
       </div>
+
+      <div class="form-group">
+        <label class="form-label" for="reg-security-question">Security Question</label>
+        <select class="form-control" id="reg-security-question"
+                [(ngModel)]="form.securityQuestion" name="securityQuestion">
+          @for (q of securityQuestions; track q) {
+            <option [value]="q">{{ q }}</option>
+          }
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="reg-security-answer">Your Answer</label>
+        <input type="text" class="form-control" id="reg-security-answer"
+               [(ngModel)]="form.securityAnswer" name="securityAnswer"
+               placeholder="Used to reset your password" required>
+        <small class="text-muted">You'll need this if you ever forget your password.</small>
+      </div>
+
       <button type="submit" class="btn btn-primary w-full btn-lg" id="btn-register" [disabled]="loading()">
         @if (loading()) { <span class="spinner"></span> Creating Account... }
         @else { 🚀 Create Account }
@@ -78,9 +96,18 @@ export class RegisterComponent {
   error   = signal('');
   success = signal(false);
 
+  /** Fixed list so answers stay comparable and users can't write a leaky question. */
+  readonly securityQuestions = [
+    'What was the name of your first pet?',
+    "What is your mother's maiden name?",
+    'What was the name of your first school?',
+    'What city were you born in?'
+  ];
+
   form = {
     fullName: '', email: '', phoneNumber: '',
-    password: '', role: 'Buyer'
+    password: '', role: 'Buyer',
+    securityQuestion: this.securityQuestions[0], securityAnswer: ''
   };
 
   register() {
@@ -90,6 +117,10 @@ export class RegisterComponent {
     }
     if (this.form.password.length < 8) {
       this.error.set('Password must be at least 8 characters.');
+      return;
+    }
+    if (!this.form.securityAnswer.trim()) {
+      this.error.set('Please answer the security question so you can recover your account later.');
       return;
     }
     this.error.set('');

@@ -14,11 +14,15 @@ namespace BikeSense.Api.Core.DTOs
         [Required]
         public string Model { get; set; } = string.Empty;
 
+        public string? Variant { get; set; }
+
         [Required]
         public string BikeType { get; set; } = "Motorbikes";
 
         [Required]
         public int Year { get; set; }
+
+        public int? RegYear { get; set; }
 
         [Required]
         public int Mileage { get; set; }
@@ -46,6 +50,10 @@ namespace BikeSense.Api.Core.DTOs
         [Required]
         public string Location { get; set; } = "Colombo";
 
+        public string? ChassisNumber { get; set; }
+        public string? EngineNumber { get; set; }
+
         public string[]? ImageUrls { get; set; }
+        public string[]? AdditionalFeatures { get; set; }
     }
 }

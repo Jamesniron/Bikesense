@@ -9,8 +9,10 @@ namespace BikeSense.Api.Core.Entities
         public string Title { get; set; } = string.Empty;
         public string Brand { get; set; } = string.Empty;
         public string Model { get; set; } = string.Empty;
+        public string? Variant { get; set; }
         public string BikeType { get; set; } = "Motorbikes"; // Scooters, Motorbikes, E-bikes, etc.
         public int Year { get; set; }
+        public int? RegYear { get; set; }
         public int Mileage { get; set; }
         public int EngineCC { get; set; }
         public string FuelType { get; set; } = "Petrol";
@@ -33,6 +35,21 @@ namespace BikeSense.Api.Core.Entities
         public int SellerId { get; set; }
         public bool IsSuspicious { get; set; }
         public DateTime CreatedDate { get; set; } = DateTime.UtcNow;
+
+        // Moderation workflow: Pending -> Active / Rejected, plus Sold / Archived
+        public string Status { get; set; } = "Pending";
+
+        // Vehicle identity documents
+        public string? ChassisNumber { get; set; }
+        public string? EngineNumber { get; set; }
+
+        // Engagement counters surfaced on seller/admin dashboards
+        public int Views { get; set; }
+        public int WishlistCount { get; set; }
+        public bool IsFeatured { get; set; }
+
+        // Free-form feature tags, persisted as a single delimited column
+        public string? AdditionalFeatures { get; set; }
 
         // Navigation Properties
         public User? Seller { get; set; }

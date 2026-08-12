@@ -44,9 +44,12 @@ export class MotorcycleManagementComponent implements OnInit {
     });
 
     if (confirm) {
-      this.adminService.approveListing(bike.id).subscribe(() => {
-        this.toast.success('Listing approved');
-        this.loadBikes();
+      this.adminService.approveListing(bike.id).subscribe({
+        next: () => {
+          this.toast.success('Listing approved');
+          this.loadBikes();
+        },
+        error: () => this.toast.error('Could not approve this listing.')
       });
     }
   }
@@ -60,9 +63,33 @@ export class MotorcycleManagementComponent implements OnInit {
     });
 
     if (confirm) {
-      this.adminService.rejectListing(bike.id, 'Violation of terms').subscribe(() => {
-        this.toast.success('Listing rejected');
-        this.loadBikes();
+      this.adminService.rejectListing(bike.id, 'Violation of terms').subscribe({
+        next: () => {
+          this.toast.success('Listing rejected');
+          this.loadBikes();
+        },
+        error: () => this.toast.error('Could not reject this listing.')
+      });
+    }
+  }
+
+  /** Permanently removes the listing and its images from the database. */
+  async deleteBike(bike: Bike): Promise<void> {
+    const confirm = await this.dialog.confirm({
+      title: 'Delete Listing?',
+      message: `Permanently delete "${bike.title}"? This removes it for the seller and all buyers. This action CANNOT be undone.`,
+      confirmText: 'Delete Permanently',
+      cancelText: 'Keep Listing',
+      danger: true
+    });
+
+    if (confirm) {
+      this.adminService.deleteBike(bike.id).subscribe({
+        next: () => {
+          this.toast.success('Listing deleted permanently.');
+          this.loadBikes();
+        },
+        error: () => this.toast.error('Could not delete this listing.')
       });
     }
   }

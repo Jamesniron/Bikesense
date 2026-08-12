@@ -9,8 +9,10 @@ namespace BikeSense.Api.Core.DTOs
         public string Title { get; set; } = string.Empty;
         public string Brand { get; set; } = string.Empty;
         public string Model { get; set; } = string.Empty;
+        public string? Variant { get; set; }
         public string BikeType { get; set; } = "Motorbikes";
         public int Year { get; set; }
+        public int? RegYear { get; set; }
         public int Mileage { get; set; }
         public int EngineCC { get; set; }
         public string FuelType { get; set; } = "Petrol";
@@ -31,5 +33,13 @@ namespace BikeSense.Api.Core.DTOs
         public bool IsSuspicious { get; set; }
         public DateTime CreatedDate { get; set; }
         public List<string> ImageUrls { get; set; } = new List<string>();
+
+        public string Status { get; set; } = "Pending";
+        public string? ChassisNumber { get; set; }
+        public string? EngineNumber { get; set; }
+        public int Views { get; set; }
+        public int WishlistCount { get; set; }
+        public bool IsFeatured { get; set; }
+        public List<string> AdditionalFeatures { get; set; } = new List<string>();
     }
 }

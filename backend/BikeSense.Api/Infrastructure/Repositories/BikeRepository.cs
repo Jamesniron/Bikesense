@@ -17,7 +17,8 @@ namespace BikeSense.Api.Infrastructure.Repositories
             _context = context;
         }
 
-        public async Task<IEnumerable<Bike>> GetBikesAsync(string? brand, string? type, decimal? maxPrice, bool onlyVerified)
+        public async Task<IEnumerable<Bike>> GetBikesAsync(string? brand, string? type, decimal? maxPrice, bool onlyVerified,
+            string? status = null, int? sellerId = null)
         {
             var query = _context.Bikes
                 .Include(b => b.BikeImages)
@@ -44,7 +45,17 @@ namespace BikeSense.Api.Infrastructure.Repositories
                 query = query.Where(b => !b.IsSuspicious);
             }
 
-            return await query.ToListAsync();
+            if (!string.IsNullOrEmpty(status))
+            {
+                query = query.Where(b => b.Status.ToLower() == status.ToLower());
+            }
+
+            if (sellerId.HasValue)
+            {
+                query = query.Where(b => b.SellerId == sellerId.Value);
+            }
+
+            return await query.OrderByDescending(b => b.CreatedDate).ToListAsync();
         }
 
         public async Task<Bike?> GetBikeByIdAsync(int id)

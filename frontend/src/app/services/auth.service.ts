@@ -3,7 +3,10 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { tap, catchError } from 'rxjs/operators';
 import { Observable, of, throwError } from 'rxjs';
-import { AuthResponse, UserLogin, UserRegister, TokenPayload } from '../models/models';
+import {
+  AuthResponse, UserLogin, UserRegister, TokenPayload,
+  ForgotPasswordLookupResult, ResetPasswordRequest
+} from '../models/models';
 import { environment } from '../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
@@ -26,6 +29,16 @@ export class AuthService {
       tap(res => this.storeUser(res)),
       catchError(err => throwError(() => err))
     );
+  }
+
+  /** Step 1 of password recovery: fetch the account's security question. */
+  forgotPasswordLookup(email: string): Observable<ForgotPasswordLookupResult> {
+    return this.http.post<ForgotPasswordLookupResult>(`${this.baseUrl}/forgot-password/lookup`, { email });
+  }
+
+  /** Step 2: answer the question and set a new password. */
+  resetPassword(request: ResetPasswordRequest): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/reset-password`, request);
   }
 
   logout(): void {
