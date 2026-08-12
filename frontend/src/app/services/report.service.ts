@@ -1,34 +1,39 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { delay } from 'rxjs/operators';
+import { delay, map } from 'rxjs/operators';
 import { Report } from '../models/models';
 import { MockDbService } from './mock-db.service';
+import { BikeService } from './bike.service';
 
 @Injectable({ providedIn: 'root' })
 export class ReportService {
   private db = inject(MockDbService);
+  private bikeService = inject(BikeService);
 
   reportListing(bikeId: number, report: { reporterName: string, reporterEmail: string, reason: string, type: string }): Observable<Report> {
-    const reports = this.db.getReports();
-    const bikes = this.db.getBikes();
-    const bike = bikes.find(b => b.id === bikeId);
-    
-    const newReport: Report = {
-      id: reports.length > 0 ? Math.max(...reports.map(r => r.id)) + 1 : 1,
-      bikeId,
-      bikeTitle: bike?.title || 'Unknown',
-      reporterName: report.reporterName,
-      reporterEmail: report.reporterEmail,
-      reason: report.reason,
-      type: report.type as any,
-      status: 'Pending',
-      createdDate: new Date().toISOString()
-    };
+    // Resolve the listing title from the database so reports reference real data
+    return this.bikeService.getBikeById(bikeId).pipe(
+      map(bike => {
+        const reports = this.db.getReports();
 
-    reports.push(newReport);
-    this.db.setReports(reports);
-    this.db.logActivity(undefined, report.reporterName, 'Report Filed', `Report filed for listing ID ${bikeId}`);
-    return of(newReport).pipe(delay(300));
+        const newReport: Report = {
+          id: reports.length > 0 ? Math.max(...reports.map(r => r.id)) + 1 : 1,
+          bikeId,
+          bikeTitle: bike?.title || `Listing #${bikeId}`,
+          reporterName: report.reporterName,
+          reporterEmail: report.reporterEmail,
+          reason: report.reason,
+          type: report.type as any,
+          status: 'Pending',
+          createdDate: new Date().toISOString()
+        };
+
+        reports.push(newReport);
+        this.db.setReports(reports);
+        this.db.logActivity(undefined, report.reporterName, 'Report Filed', `Report filed for listing ID ${bikeId}`);
+        return newReport;
+      })
+    );
   }
 
   getReports(): Observable<Report[]> {

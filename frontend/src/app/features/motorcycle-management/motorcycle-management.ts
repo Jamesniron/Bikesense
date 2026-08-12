@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { AdminService } from '../../services/admin.service';
@@ -18,21 +18,48 @@ export class MotorcycleManagementComponent implements OnInit {
   private toast = inject(ToastService);
   private dialog = inject(DialogService);
 
-  bikes = signal<Bike[]>([]);
+  private allBikes = signal<Bike[]>([]);
   loading = signal(true);
+  loadError = signal('');
+  currentTab = signal<string>('All');
+
+  readonly tabs = ['All', 'Pending', 'Active', 'Rejected', 'Sold', 'Archived'];
+
+  /** Listings for the selected tab. */
+  bikes = computed(() => {
+    const tab = this.currentTab();
+    const all = this.allBikes();
+    return tab === 'All' ? all : all.filter(b => b.status === tab);
+  });
+
+  countFor(tab: string): number {
+    return tab === 'All'
+      ? this.allBikes().length
+      : this.allBikes().filter(b => b.status === tab).length;
+  }
 
   ngOnInit(): void {
     this.loadBikes();
   }
 
+  selectTab(tab: string): void {
+    this.currentTab.set(tab);
+  }
+
   loadBikes(): void {
     this.loading.set(true);
+    this.loadError.set('');
     this.adminService.getAllBikes().subscribe({
       next: (data) => {
-        this.bikes.set(data);
+        this.allBikes.set(data);
         this.loading.set(false);
       },
-      error: () => this.loading.set(false)
+      error: () => {
+        // Never leave an empty table that looks like "nothing to approve"
+        this.allBikes.set([]);
+        this.loadError.set('Could not load listings from the server. Check that the API is running, then retry.');
+        this.loading.set(false);
+      }
     });
   }
 

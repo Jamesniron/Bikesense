@@ -15,11 +15,14 @@ export class AdminService {
   private readonly bikesUrl = `${environment.apiUrl}/bikes`;
   private readonly usersUrl = `${environment.apiUrl}/users`;
 
-  /** Every listing regardless of status - the admin moderation view. */
+  /**
+   * Every listing regardless of status - the admin moderation view.
+   * Errors are propagated, not swallowed: an empty table must mean "nothing to
+   * moderate", never "the request quietly failed".
+   */
   getAllBikes(): Observable<Bike[]> {
     return this.http.get<Bike[]>(this.bikesUrl).pipe(
-      map(bikes => bikes ?? []),
-      catchError(() => of([]))
+      map(bikes => bikes ?? [])
     );
   }
 
@@ -33,7 +36,9 @@ export class AdminService {
   getAdminDashboard(): Observable<any> {
     return forkJoin({
       users: this.getAllUsers(),
-      bikes: this.getAllBikes()
+      // The dashboard is a summary view, so a failed fetch degrades to zeroes
+      // rather than blanking the whole page.
+      bikes: this.getAllBikes().pipe(catchError(() => of([] as Bike[])))
     }).pipe(
       map(({ users, bikes }) => {
         const reports = this.db.getReports();
@@ -81,19 +86,21 @@ export class AdminService {
           locationCount[b.location] = (locationCount[b.location] || 0) + 1;
         });
 
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
         return {
           averagePrice: avg(active.reduce((sum, b) => sum + b.price, 0)),
           averageMileage: avg(active.reduce((sum, b) => sum + b.mileage, 0)),
           brandDistribution: Object.entries(brandsCount).map(([name, value]) => ({ name, value })),
           locationDistribution: Object.entries(locationCount).map(([name, value]) => ({ name, value })),
-          accuracyLog: [
-            { month: 'Jan', errorMargin: 4.8 }, { month: 'Feb', errorMargin: 4.2 }, { month: 'Mar', errorMargin: 3.9 },
-            { month: 'Apr', errorMargin: 3.5 }, { month: 'May', errorMargin: 3.1 }, { month: 'Jun', errorMargin: 2.8 }
-          ],
-          monthlyGrowth: [
-            { month: 'Jan', listings: 120 }, { month: 'Feb', listings: 145 }, { month: 'Mar', listings: 190 },
-            { month: 'Apr', listings: 220 }, { month: 'May', listings: 280 }, { month: 'Jun', listings: 340 }
-          ]
+          // Listings actually created per month, counted from the database
+          monthlyGrowth: months.map((month, index) => ({
+            month,
+            listings: active.filter(b => new Date(b.createdDate).getMonth() === index).length
+          })),
+          // Model error margin is not tracked anywhere yet, so report nothing
+          // rather than inventing a trend line.
+          accuracyLog: []
         };
       })
     );

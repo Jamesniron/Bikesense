@@ -1,31 +1,48 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, of } from 'rxjs';
-import { delay } from 'rxjs/operators';
-import { MockDbService } from './mock-db.service';
+import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
+import { Bike } from '../models/models';
+import { BikeService } from './bike.service';
 
 @Injectable({ providedIn: 'root' })
 export class ComparisonService {
-  private db = inject(MockDbService);
+  private bikeService = inject(BikeService);
 
+  /** Aggregates computed from the listings actually in the database. */
   getComparisonAnalytics(): Observable<any> {
-    return of({
-      mostCompared: [
-        { name: 'Yamaha FZ V3', count: 184 },
-        { name: 'Honda Dio', count: 142 },
-        { name: 'Bajaj Pulsar 150', count: 129 },
-        { name: 'TVS Apache RTR 160', count: 98 }
-      ],
-      preferenceTrends: [
-        { category: 'Fuel Efficient Scooters', percentage: 42 },
-        { category: 'Sports Commuters (150cc)', percentage: 38 },
-        { category: 'Premium / Adventure Bikes', percentage: 20 }
-      ],
-      healthScoreDistribution: [
-        { range: '90-100 (Prisinte)', percentage: 25 },
-        { range: '75-89 (Healthy)', percentage: 48 },
-        { range: '50-74 (Average)', percentage: 22 },
-        { range: 'Below 50 (Critical)', percentage: 5 }
-      ]
-    }).pipe(delay(300));
+    return this.bikeService.getBikes({ status: 'Active', page: 1, limit: 100 }).pipe(
+      map(result => {
+        const bikes = result.items;
+        const total = bikes.length || 1;
+        const pct = (n: number) => Math.round((n / total) * 100);
+
+        // "Most compared" ranks by the view counter the API maintains
+        const mostCompared = [...bikes]
+          .sort((a, b) => (b.views || 0) - (a.views || 0))
+          .slice(0, 4)
+          .map(b => ({ name: `${b.brand} ${b.model}`, count: b.views || 0 }));
+
+        const scooters = bikes.filter(b => b.bikeType === 'Scooters').length;
+        const commuters = bikes.filter(b => b.bikeType !== 'Scooters' && b.engineCC <= 160).length;
+        const premium = bikes.filter(b => b.engineCC > 160).length;
+
+        const condition = (name: string) => bikes.filter(b => b.condition === name).length;
+
+        return {
+          mostCompared,
+          preferenceTrends: [
+            { category: 'Fuel Efficient Scooters', percentage: pct(scooters) },
+            { category: 'Sports Commuters (up to 160cc)', percentage: pct(commuters) },
+            { category: 'Premium / Adventure Bikes', percentage: pct(premium) }
+          ],
+          healthScoreDistribution: [
+            { range: 'Excellent condition', percentage: pct(condition('Excellent')) },
+            { range: 'Good condition', percentage: pct(condition('Good')) },
+            { range: 'Fair condition', percentage: pct(condition('Fair')) },
+            { range: 'Poor condition', percentage: pct(condition('Poor')) }
+          ]
+        };
+      })
+    );
   }
 }

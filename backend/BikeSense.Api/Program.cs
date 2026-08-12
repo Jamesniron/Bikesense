@@ -14,11 +14,12 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
-var builder = WebApplication.CreateBuilder(args);
+// wwwroot must exist BEFORE CreateBuilder: WebRootPath is resolved during builder
+// construction, and if the folder is missing at that moment the web root stays null
+// and UseStaticFiles silently serves nothing (uploaded photos would 404).
+Directory.CreateDirectory(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads"));
 
-// Create wwwroot/uploads up front: WebRootPath is resolved while the host is being
-// built, so the folder must exist before Build() for UseStaticFiles to serve images.
-Directory.CreateDirectory(Path.Combine(builder.Environment.ContentRootPath, "wwwroot", "uploads"));
+var builder = WebApplication.CreateBuilder(args);
 
 // 1. Database Configuration - SQLite file stored alongside the app content root.
 // Deliberately read from a SQLite-specific key: "DefaultConnection" may still hold a
@@ -151,15 +152,34 @@ if (app.Environment.IsDevelopment() || true) // Enable swagger globally for prot
 
 app.UseCors("CorsPolicy");
 
+// Static assets (including uploaded photos) are served before auth so images
+// resolve without a token, and before the endpoints so real files win over the
+// SPA fallback below.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
 
-// Serve the built Angular frontend (copied into wwwroot at image build time)
-// and fall back to index.html for client-side routes that aren't API calls.
-app.UseDefaultFiles();
-app.UseStaticFiles();
-app.MapFallbackToFile("index.html");
+// Deep-link support for the built Angular app: any unmatched path returns
+// index.html so the client router can handle it (e.g. /admin/motorcycles).
+// API and upload paths are excluded so a bad URL there returns a real 404
+// instead of a page of HTML that the caller would try to parse as JSON.
+app.MapFallbackToFile("index.html").Add(builder =>
+{
+    var next = builder.RequestDelegate!;
+    builder.RequestDelegate = async context =>
+    {
+        var path = context.Request.Path;
+        if (path.StartsWithSegments("/api") || path.StartsWithSegments("/uploads"))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+        await next(context);
+    };
+});
 
 app.Run();

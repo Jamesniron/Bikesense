@@ -37,7 +37,7 @@ namespace BikeSense.Api.Controllers
             [FromQuery] int? sellerId = null)
         {
             var bikes = await _bikeRepository.GetBikesAsync(brand, type, maxPrice, onlyVerified, status, sellerId);
-            return Ok(bikes.Select(BikeMapper.ToDto));
+            return Ok(bikes.Select(b => BikeMapper.ToDto(b, BaseUrl)));
         }
 
         [HttpGet("{id}")]
@@ -53,7 +53,7 @@ namespace BikeSense.Api.Controllers
             bike.Views++;
             await _bikeRepository.SaveAsync();
 
-            return Ok(BikeMapper.ToDto(bike));
+            return Ok(BikeMapper.ToDto(bike, BaseUrl));
         }
 
         [Authorize]
@@ -80,7 +80,7 @@ namespace BikeSense.Api.Controllers
             };
 
             ApplyDto(bike, dto);
-            ReplaceImages(bike, dto.ImageUrls);
+            ReplaceImages(bike, dto.ImageUrls, BaseUrl);
 
             await _bikeRepository.AddBikeAsync(bike);
             if (!await _bikeRepository.SaveAsync())
@@ -89,7 +89,7 @@ namespace BikeSense.Api.Controllers
             }
 
             bike.Seller = user;
-            return CreatedAtAction(nameof(GetBike), new { id = bike.Id }, BikeMapper.ToDto(bike));
+            return CreatedAtAction(nameof(GetBike), new { id = bike.Id }, BikeMapper.ToDto(bike, BaseUrl));
         }
 
         [Authorize]
@@ -115,12 +115,12 @@ namespace BikeSense.Api.Controllers
             // that leaves images untouched doesn't wipe the existing gallery.
             if (dto.ImageUrls != null && dto.ImageUrls.Length > 0)
             {
-                ReplaceImages(bike, dto.ImageUrls);
+                ReplaceImages(bike, dto.ImageUrls, BaseUrl);
             }
 
             await _bikeRepository.SaveAsync();
 
-            return Ok(BikeMapper.ToDto(bike));
+            return Ok(BikeMapper.ToDto(bike, BaseUrl));
         }
 
         /// <summary>Moderation + lifecycle transitions (Pending/Active/Rejected/Sold/Archived).</summary>
@@ -170,7 +170,7 @@ namespace BikeSense.Api.Controllers
             bike.Status = allowed.First(s => s.Equals(dto.Status, StringComparison.OrdinalIgnoreCase));
             await _bikeRepository.SaveAsync();
 
-            return Ok(BikeMapper.ToDto(bike));
+            return Ok(BikeMapper.ToDto(bike, BaseUrl));
         }
 
         [Authorize]
@@ -196,6 +196,9 @@ namespace BikeSense.Api.Controllers
         }
 
         // ─── Helpers ──────────────────────────────────────────────────────────
+
+        /// <summary>Origin of the current request, used to absolutise stored image paths.</summary>
+        private string BaseUrl => $"{Request.Scheme}://{Request.Host}";
 
         private int? GetCurrentUserId()
         {
@@ -261,18 +264,24 @@ namespace BikeSense.Api.Controllers
             bike.AdditionalFeatures = BikeMapper.SerializeFeatures(dto.AdditionalFeatures);
         }
 
-        private static void ReplaceImages(Bike bike, string[]? imageUrls)
+        private static void ReplaceImages(Bike bike, string[]? imageUrls, string? baseUrl)
         {
             bike.BikeImages.Clear();
 
-            var urls = imageUrls != null && imageUrls.Length > 0
-                ? imageUrls
-                : new[] { "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&q=80&w=800" };
+            // No substitute stock photo: a listing without photos returns an empty
+            // gallery and the client shows a neutral placeholder, so buyers are never
+            // shown an image of a different motorcycle.
+            var urls = imageUrls ?? Array.Empty<string>();
 
             var isFirst = true;
             foreach (var url in urls)
             {
-                bike.BikeImages.Add(new BikeImage { ImageUrl = url, IsPrimary = isFirst });
+                // Strip our own origin so the stored path stays host-independent
+                bike.BikeImages.Add(new BikeImage
+                {
+                    ImageUrl = BikeMapper.ToRelativeUrl(url, baseUrl),
+                    IsPrimary = isFirst
+                });
                 isFirst = false;
             }
         }

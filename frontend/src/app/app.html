@@ -33,7 +33,7 @@
           <ul class="dropdown-menu">
             <li><a routerLink="/admin/dashboard">Metrics Dashboard</a></li>
             <li><a routerLink="/admin/users">User Management</a></li>
-            <li><a routerLink="/admin/bikes">Listing Repository</a></li>
+            <li><a routerLink="/admin/motorcycles">Listing Repository</a></li>
             <li><a routerLink="/admin/reports">Report Inbox Log</a></li>
             <li><a routerLink="/admin/analytics">System Analytics</a></li>
           </ul>
@@ -81,7 +81,7 @@
         @if (auth.getRole() === 'Administrator') {
           <a routerLink="/admin/dashboard" routerLinkActive="active" (click)="closeMobile()">🛡️ Admin Dashboard</a>
           <a routerLink="/admin/users" routerLinkActive="active" (click)="closeMobile()">👤 User Management</a>
-          <a routerLink="/admin/bikes" routerLinkActive="active" (click)="closeMobile()">🏍️ Motorcycle Management</a>
+          <a routerLink="/admin/motorcycles" routerLinkActive="active" (click)="closeMobile()">🏍️ Motorcycle Management</a>
           <a routerLink="/admin/reports" routerLinkActive="active" (click)="closeMobile()">📋 Reports & Flags</a>
           <a routerLink="/admin/analytics" routerLinkActive="active" (click)="closeMobile()">📊 AI & Comp Analytics</a>
         }

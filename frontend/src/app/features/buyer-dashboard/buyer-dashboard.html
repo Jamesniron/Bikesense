@@ -21,7 +21,7 @@
             @for (bike of dashboardData().recommended; track bike.id) {
               <article class="bike-card card">
                 <a [routerLink]="['/bike', bike.id]" class="bike-card-img-wrap" style="height: 160px;">
-                  <img [src]="bike.imageUrls?.[0] || 'https://images.unsplash.com/photo-1558981359-219d6364c9c8?w=600&auto=format'" 
+                  <img [src]="bike.imageUrls?.[0] || '/bike-placeholder.svg'" 
                        class="bike-card-img" style="height: 160px;" />
                 </a>
                 <div class="p-4">
@@ -42,7 +42,7 @@
             @for (bike of dashboardData().recentlyViewed; track bike.id) {
               <article class="bike-card card">
                 <a [routerLink]="['/bike', bike.id]" class="bike-card-img-wrap" style="height: 120px;">
-                  <img [src]="bike.imageUrls?.[0] || 'https://images.unsplash.com/photo-1558981359-219d6364c9c8?w=600&auto=format'" 
+                  <img [src]="bike.imageUrls?.[0] || '/bike-placeholder.svg'" 
                        class="bike-card-img" style="height: 120px;" />
                 </a>
                 <div class="p-3">

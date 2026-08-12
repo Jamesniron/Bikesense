@@ -12,7 +12,29 @@ namespace BikeSense.Api.Core.Mapping
     /// </summary>
     public static class BikeMapper
     {
-        public static BikeDto ToDto(Bike bike)
+        /// <summary>
+        /// Uploaded photos are stored as site-relative paths ("/uploads/x.jpg") so the
+        /// database stays portable. The client may live on a different origin (the Angular
+        /// dev server), where a relative path would 404 - so responses carry absolute URLs.
+        /// </summary>
+        public static string ToAbsoluteUrl(string url, string? baseUrl)
+        {
+            if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(url)) return url;
+            if (!url.StartsWith('/')) return url; // already absolute (e.g. an external image)
+            return $"{baseUrl.TrimEnd('/')}{url}";
+        }
+
+        /// <summary>Inverse of <see cref="ToAbsoluteUrl"/>, applied before persisting.</summary>
+        public static string ToRelativeUrl(string url, string? baseUrl)
+        {
+            if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(url)) return url;
+            var prefix = baseUrl.TrimEnd('/');
+            return url.StartsWith(prefix, System.StringComparison.OrdinalIgnoreCase)
+                ? url[prefix.Length..]
+                : url;
+        }
+
+        public static BikeDto ToDto(Bike bike, string? baseUrl = null)
         {
             return new BikeDto
             {
@@ -45,7 +67,7 @@ namespace BikeSense.Api.Core.Mapping
                 CreatedDate = bike.CreatedDate,
                 ImageUrls = bike.BikeImages
                     .OrderByDescending(img => img.IsPrimary)
-                    .Select(img => img.ImageUrl)
+                    .Select(img => ToAbsoluteUrl(img.ImageUrl, baseUrl))
                     .ToList(),
                 Status = bike.Status,
                 ChassisNumber = bike.ChassisNumber,

@@ -1,52 +1,45 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, of } from 'rxjs';
-import { delay } from 'rxjs/operators';
+import { Observable, of, forkJoin } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { Bike } from '../models/models';
+import { BikeService } from './bike.service';
 import { MockDbService } from './mock-db.service';
 
+/**
+ * Which listings a user saved is a local preference (there is no wishlist table
+ * in the API yet), but the listings themselves are always read from the database.
+ */
 @Injectable({ providedIn: 'root' })
 export class WishlistService {
   private db = inject(MockDbService);
+  private bikeService = inject(BikeService);
 
   getWishlist(): Observable<Bike[]> {
-    const listIds = this.db.getWishlist();
-    const bikes = this.db.getBikes();
-    const wishlistBikes = bikes.filter(b => listIds.includes(b.id));
-    return of(wishlistBikes).pipe(delay(300));
+    const ids = this.db.getWishlist();
+    if (ids.length === 0) return of([]);
+
+    return forkJoin(ids.map(id => this.bikeService.getBikeById(id))).pipe(
+      // Drop ids whose listing has since been deleted from the database
+      map(bikes => bikes.filter((b): b is Bike => !!b))
+    );
   }
 
   addToWishlist(bikeId: number): Observable<number[]> {
-    const listIds = this.db.getWishlist();
-    if (!listIds.includes(bikeId)) {
-      listIds.push(bikeId);
-      this.db.setWishlist(listIds);
-      
-      const bikes = this.db.getBikes();
-      const bike = bikes.find(b => b.id === bikeId);
-      if (bike) {
-        bike.wishlistCount = (bike.wishlistCount || 0) + 1;
-        this.db.setBikes(bikes);
-      }
+    const ids = this.db.getWishlist();
+    if (!ids.includes(bikeId)) {
+      ids.push(bikeId);
+      this.db.setWishlist(ids);
     }
-    return of(listIds).pipe(delay(200));
+    return of(ids);
   }
 
   removeFromWishlist(bikeId: number): Observable<number[]> {
-    let listIds = this.db.getWishlist();
-    listIds = listIds.filter(id => id !== bikeId);
-    this.db.setWishlist(listIds);
-
-    const bikes = this.db.getBikes();
-    const bike = bikes.find(b => b.id === bikeId);
-    if (bike && bike.wishlistCount && bike.wishlistCount > 0) {
-      bike.wishlistCount--;
-      this.db.setBikes(bikes);
-    }
-    return of(listIds).pipe(delay(200));
+    const ids = this.db.getWishlist().filter(id => id !== bikeId);
+    this.db.setWishlist(ids);
+    return of(ids);
   }
 
   isInWishlist(bikeId: number): boolean {
-    const listIds = this.db.getWishlist();
-    return listIds.includes(bikeId);
+    return this.db.getWishlist().includes(bikeId);
   }
 }

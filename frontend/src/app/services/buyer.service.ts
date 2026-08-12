@@ -1,52 +1,63 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable, of } from 'rxjs';
-import { delay } from 'rxjs/operators';
+import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { Bike } from '../models/models';
-import { MockDbService } from './mock-db.service';
+import { BikeService } from './bike.service';
 
+/** Buyer-facing views, all derived from live listings in the database. */
 @Injectable({ providedIn: 'root' })
 export class BuyerService {
-  private db = inject(MockDbService);
+  private bikeService = inject(BikeService);
 
-  getDashboardData(userId: number): Observable<any> {
-    const bikes = this.db.getBikes();
-    const activeBikes = bikes.filter(b => b.status === 'Active');
-    
-    // Simulate recently viewed (random 3)
-    const recentlyViewed = activeBikes.slice(0, 3);
-    
-    // Simulate recommended bikes (random 3)
-    const recommended = activeBikes.slice(3, 6);
-    
-    // Simulate saved searches
-    const savedSearches = [
-      { name: 'Honda Scooters under 500k', url: '/marketplace?brand=Honda&bikeType=Scooters&maxPrice=500000' },
-      { name: 'Sports bikes in Colombo', url: '/marketplace?location=Colombo&bikeType=Motorbikes' }
-    ];
-
-    const favCategories = [
-      { name: 'Scooters', icon: 'electric_scooter', count: 42 },
-      { name: 'Cruisers', icon: 'motorcycle', count: 18 }
-    ];
-
-    return of({
-      recentlyViewed,
-      recommended,
-      savedSearches,
-      favCategories
-    }).pipe(delay(300));
+  /** Active listings straight from the API, newest first. */
+  private activeBikes(): Observable<Bike[]> {
+    return this.bikeService.getBikes({ status: 'Active', page: 1, limit: 100 }).pipe(
+      map(result => result.items)
+    );
   }
 
+  getDashboardData(userId: number): Observable<any> {
+    return this.activeBikes().pipe(
+      map(bikes => {
+        // Most-viewed listings stand in for "recently viewed" until view
+        // history is tracked per user in the database.
+        const byViews = [...bikes].sort((a, b) => (b.views || 0) - (a.views || 0));
+
+        // Categories are counted from the real listings rather than fixed numbers
+        const categoryCounts = bikes.reduce<Record<string, number>>((acc, b) => {
+          acc[b.bikeType] = (acc[b.bikeType] || 0) + 1;
+          return acc;
+        }, {});
+
+        return {
+          recentlyViewed: byViews.slice(0, 3),
+          recommended: bikes.slice(0, 3),
+          savedSearches: [],
+          favCategories: Object.entries(categoryCounts)
+            .sort((a, b) => b[1] - a[1])
+            .map(([name, count]) => ({ name, icon: 'motorcycle', count }))
+        };
+      })
+    );
+  }
+
+  /** Same brand, similar engine size, or a comparable price. */
   getSimilarBikes(bikeId: number): Observable<Bike[]> {
-    const bikes = this.db.getBikes();
-    const target = bikes.find(b => b.id === bikeId);
-    if (!target) return of([]);
+    return this.activeBikes().pipe(
+      map(bikes => {
+        const target = bikes.find(b => b.id === bikeId);
+        if (!target) return [];
 
-    const similar = bikes.filter(b => 
-      b.id !== bikeId && b.status === 'Active' &&
-      (b.brand === target.brand || b.engineCC === target.engineCC || Math.abs(b.price - target.price) < 100000)
-    ).slice(0, 4);
-
-    return of(similar).pipe(delay(300));
+        return bikes
+          .filter(b =>
+            b.id !== bikeId && (
+              b.brand === target.brand ||
+              Math.abs(b.engineCC - target.engineCC) <= 25 ||
+              Math.abs(b.price - target.price) < 100000
+            )
+          )
+          .slice(0, 4);
+      })
+    );
   }
 }

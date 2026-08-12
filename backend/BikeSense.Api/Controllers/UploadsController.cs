@@ -67,7 +67,9 @@ namespace BikeSense.Api.Controllers
                     await file.CopyToAsync(stream);
                 }
 
-                urls.Add($"/uploads/{storedName}");
+                // Absolute so the Angular dev server (different origin) can display it;
+                // BikesController strips this prefix again before persisting.
+                urls.Add($"{Request.Scheme}://{Request.Host}/uploads/{storedName}");
             }
 
             if (urls.Count == 0)
