@@ -106,8 +106,24 @@ class RecommendResponse(BaseModel):
 
 # ─── Core ML Logic ────────────────────────────────────────────────────────────
 BRAND_BASE = {
-    "honda": 320000, "yamaha": 340000, "suzuki": 300000, "vespa": 420000,
-    "ktm": 480000,   "bajaj": 255000,  "tvs": 250000,    "hero": 240000,
+    "honda": 720000, "yamaha": 500000, "suzuki": 500000, "vespa": 420000,
+    "ktm": 900000,   "bajaj": 795000,  "tvs": 400000,    "hero": 350000,
+}
+MODEL_BASE = {
+    ("honda", "hornet"): 700000,
+
+    ("yamaha", "mt15"): 1200000,
+    ("yamaha", "r15"): 1300000,
+
+    ("bajaj", "pulsar"): 900000,
+
+    ("suzuki", "gixxer"): 700000,
+
+    ("tvs", "apache"): 500000,
+
+    ("ktm", "duke 200"): 1400000,
+    ("ktm", "duke 390"): 1600000,
+    ("ktm", "rc 125"): 1200000,
 }
 COND_MULT = {"excellent": 1.10, "good": 1.00, "fair": 0.83, "poor": 0.62}
 SERV_MULT = {"full": 1.05, "partial": 1.00, "none": 0.94}
@@ -115,23 +131,49 @@ ACC_MULT  = {"none": 1.00, "minor": 0.84, "major": 0.60}
 
 
 def _rule_based_price(req: PredictRequest) -> float:
-    brand = req.Brand.lower()
-    base  = BRAND_BASE.get(brand, 280000)
-    base += (req.EngineCC - 100) * 1600
-    age   = 2025 - req.Year
+    brand = req.Brand.lower().strip()
+    model = req.Model.lower().strip()
+
+    model_key = (brand, model)
+
+    # Use model-specific price if available.
+    # Otherwise use the normal brand base price.
+    base = MODEL_BASE.get(
+        model_key,
+        BRAND_BASE.get(brand, 800000)
+    )
+
+    # Only apply CC adjustment when model-specific price is NOT available
+    if model_key not in MODEL_BASE:
+        base += (req.EngineCC - 100) * 1600
+
+    age = max(datetime.now().year - req.Year, 0)
+
     deprec = max(1 - age * 0.065, 0.25)
-    price  = base * deprec
+
+    price = base * deprec
+
     price -= req.Mileage * 1.50
+
     price *= COND_MULT.get(req.Condition.lower(), 1.0)
     price *= SERV_MULT.get(req.ServiceHistory.lower(), 1.0)
     price *= ACC_MULT.get(req.AccidentHistory.lower(), 1.0)
+
     if req.OwnerCount > 2:
         price *= 0.92
+
     return max(price, 35000.0)
-
-
 def _ml_price(req: PredictRequest) -> tuple[float, str]:
-    """Run the trained XGBoost model. Returns (price, model_name)."""
+    """Run ML model or model-specific pricing."""
+
+    brand = req.Brand.lower().strip()
+    model = req.Model.lower().strip()
+    model_key = (brand, model)
+
+    # Temporary override for models with known Sri Lankan base prices
+    if model_key in MODEL_BASE:
+        return _rule_based_price(req), "Model-Specific Pricing"
+
     if price_model is None or encoders is None:
         return _rule_based_price(req), "rule-based-fallback"
 
@@ -147,7 +189,7 @@ def _ml_price(req: PredictRequest) -> tuple[float, str]:
                 return int(le.transform([c])[0])
         return default
 
-    age     = 2025 - req.Year
+    age     = max(datetime.now().year - req.Year, 0)
     b_enc   = safe_encode(encoders["brand"],     req.Brand)
     m_enc   = safe_encode(encoders["model"],     req.Model)
     c_enc   = safe_encode(encoders["condition"], req.Condition)

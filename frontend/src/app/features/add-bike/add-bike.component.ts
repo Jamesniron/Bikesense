@@ -43,7 +43,13 @@ export class AddBikeComponent implements OnInit {
   readonly districtsByProvince: Record<string, string[]> = {
     'Western': ['Colombo', 'Gampaha', 'Kalutara'],
     'Central': ['Kandy', 'Matale', 'Nuwara Eliya'],
-    // Add others as needed, simplified for dummy
+    'Southern': ['Galle', 'Matara', 'Hambantota'],
+    'Northern': ['Jaffna', 'Kilinochchi', 'Mannar', 'Mullaitivu', 'Vavuniya'],
+    'Eastern': ['Ampara', 'Batticaloa', 'Trincomalee'],
+    'North Western': ['Kurunegala', 'Puttalam'],
+    'North Central': ['Anuradhapura', 'Polonnaruwa'],
+    'Uva': ['Badulla', 'Monaragala'],
+    'Sabaragamuwa': ['Ratnapura', 'Kegalle']
   };
 
   modelsByBrand: Record<string, string[]> = {
@@ -102,8 +108,7 @@ export class AddBikeComponent implements OnInit {
       accidentHistory: ['None', Validators.required],
       serviceHistory: ['Full', Validators.required],
       insuranceStatus: ['Active', Validators.required],
-      regBookAvailable: ['Yes', Validators.required],
-      licenseExpiry: ['', Validators.required]
+      regBookAvailable: ['Yes', Validators.required]
     });
 
     this.step3Form = this.fb.group({
@@ -171,9 +176,7 @@ export class AddBikeComponent implements OnInit {
       accidentHistory: bike.accidentHistory,
       serviceHistory: bike.serviceHistory,
       insuranceStatus: bike.insurance,
-      regBookAvailable: 'Yes',
-      // Not persisted on the listing; supply a value so the step stays valid
-      licenseExpiry: this.step2Form.get('licenseExpiry')?.value || 'N/A'
+      regBookAvailable: 'Yes'
     });
 
     this.step3Form.patchValue({ price: bike.price });
@@ -204,7 +207,7 @@ export class AddBikeComponent implements OnInit {
 
   get districts(): string[] {
     const prov = this.step5Form.get('province')?.value;
-    return this.districtsByProvince[prov] || ['Colombo', 'Gampaha', 'Kandy', 'Galle']; // Fallback
+    return this.districtsByProvince[prov] || [];
   }
 
   onBrandChange(): void { this.step1Form.get('model')?.setValue(''); }
