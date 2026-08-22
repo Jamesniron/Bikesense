@@ -69,6 +69,12 @@ namespace BikeSense.Api.Controllers
             await _userRepository.AddUserAsync(user);
             await _userRepository.SaveAsync();
 
+            if (string.IsNullOrEmpty(user.SellerCode))
+            {
+                user.SellerCode = $"SLR-{user.Id:D6}";
+                await _userRepository.SaveAsync();
+            }
+
             var token = _tokenService.CreateToken(user);
 
             return CreatedAtAction(nameof(Login), new AuthResponseDto
@@ -77,7 +83,8 @@ namespace BikeSense.Api.Controllers
                 UserId = user.Id,
                 Email = user.Email,
                 FullName = user.FullName,
-                Role = dto.Role
+                Role = dto.Role,
+                SellerCode = user.SellerCode
             });
         }
 
@@ -102,6 +109,12 @@ namespace BikeSense.Api.Controllers
                 return Unauthorized("This account has been suspended. Please contact support.");
             }
 
+            if (string.IsNullOrEmpty(user.SellerCode))
+            {
+                user.SellerCode = $"SLR-{user.Id:D6}";
+                await _userRepository.SaveAsync();
+            }
+
             var token = _tokenService.CreateToken(user);
 
             // Get primary role name
@@ -117,7 +130,8 @@ namespace BikeSense.Api.Controllers
                 UserId = user.Id,
                 Email = user.Email,
                 FullName = user.FullName,
-                Role = roleName
+                Role = roleName,
+                SellerCode = user.SellerCode
             });
         }
 

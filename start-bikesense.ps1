@@ -24,16 +24,11 @@ Write-Host ""
 # 1. Check local database - report only, never create
 # ---------------------------------------------------------------
 Write-Step "[1/5] Checking local database..."
-if (-not (Get-Command sqlcmd -ErrorAction SilentlyContinue)) {
-    Write-Warn "sqlcmd not found on PATH - skipping database check."
+$dbPath = Join-Path $BackendDir 'bikesense.db'
+if (Test-Path $dbPath) {
+    Write-Ok "SQLite database 'bikesense.db' found."
 } else {
-    $dbRows = & sqlcmd -S "(localdb)\MSSQLLocalDB" -h -1 -Q "SET NOCOUNT ON; SELECT name FROM sys.databases WHERE name = 'BikeSenseDb'" 2>$null |
-        Where-Object { $_ -and $_.Trim() -ne '' }
-    if ($dbRows) {
-        Write-Ok "Database 'BikeSenseDb' found on (localdb)\MSSQLLocalDB."
-    } else {
-        Write-Warn "Database 'BikeSenseDb' not found yet - EF Core will create it automatically when the backend starts."
-    }
+    Write-Warn "Database 'bikesense.db' not found yet - EF Core will create it automatically when the backend starts."
 }
 Write-Host ""
 

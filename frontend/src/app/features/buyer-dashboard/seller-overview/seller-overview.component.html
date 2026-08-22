@@ -1,0 +1,38 @@
+<div class="seller-overview-component">
+  <div class="flex justify-between items-center mb-4">
+    <h3 class="m-0 font-bold flex items-center gap-2">
+      <span>🏬</span> Available Bike Sellers Overview
+    </h3>
+    <span class="badge badge-cyan text-xs">{{ publicSellers().length }} Sellers Active</span>
+  </div>
+
+  @if (loading()) {
+    <div class="card p-6 text-center">
+      <span class="spinner spinner-sm"></span>
+      <p class="text-xs text-muted mt-2">Loading seller directory...</p>
+    </div>
+  } @else if (publicSellers().length === 0) {
+    <div class="card p-6 text-center text-muted">
+      <p class="text-sm">No registered sellers currently available.</p>
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      @for (seller of publicSellers(); track seller.id) {
+        <div class="card p-4 flex flex-col justify-between border border-divider hover:border-cyan transition-all">
+          <div class="flex justify-between items-start mb-2">
+            <div>
+              <div class="text-xs text-muted uppercase font-semibold tracking-wider">Seller Name</div>
+              <div class="text-base font-bold text-gradient-cyan mt-0.5">{{ seller.fullName }}</div>
+            </div>
+            <span class="badge badge-outline-cyan font-mono text-xs">{{ seller.sellerCode }}</span>
+          </div>
+          
+          <div class="pt-3 border-t border-divider flex justify-between items-center mt-2 text-xs">
+            <span class="text-muted">Bikes Listed</span>
+            <span class="font-bold text-sm text-cyan">{{ seller.bikesListed }} {{ seller.bikesListed === 1 ? 'Bike' : 'Bikes' }}</span>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>

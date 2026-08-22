@@ -1,18 +1,25 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
-import { Bike } from '../models/models';
+import { Bike, SellerPublicInfo } from '../models/models';
 import { BikeService } from './bike.service';
 
 /** Buyer-facing views, all derived from live listings in the database. */
 @Injectable({ providedIn: 'root' })
 export class BuyerService {
   private bikeService = inject(BikeService);
+  private http = inject(HttpClient);
+  private baseUrl = 'http://localhost:5073/api';
+
+  getPublicSellers(): Observable<SellerPublicInfo[]> {
+    return this.http.get<SellerPublicInfo[]>(`${this.baseUrl}/users/sellers`);
+  }
 
   /** Active listings straight from the API, newest first. */
   private activeBikes(): Observable<Bike[]> {
     return this.bikeService.getBikes({ status: 'Active', page: 1, limit: 100 }).pipe(
-      map(result => result.items)
+      map((result: any) => Array.isArray(result) ? result : (result?.items ?? []))
     );
   }
 

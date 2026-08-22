@@ -17,6 +17,7 @@
       <!-- Authenticated Buyer Links -->
       @if (auth.isLoggedIn() && (auth.getRole() === 'Buyer' || auth.getRole() === '')) {
         <li><a routerLink="/buyer/wishlist" routerLinkActive="active">❤️ Wishlist</a></li>
+        <li><button type="button" class="nav-sellers-btn" (click)="showActiveSellersModal.set(true)">🏪 View Active Sellers</button></li>
       }
 
       <!-- Authenticated Seller/Dealer Links -->
@@ -72,6 +73,7 @@
         <div class="mobile-divider"></div>
         @if (auth.getRole() === 'Buyer' || auth.getRole() === '') {
           <a routerLink="/buyer/wishlist" routerLinkActive="active" (click)="closeMobile()">❤️ Wishlist</a>
+          <a (click)="showActiveSellersModal.set(true); closeMobile()" class="cursor-pointer">🏪 View Active Sellers</a>
         }
         @if (auth.getRole() === 'Seller' || auth.getRole() === 'Dealer') {
           <a routerLink="/seller/dashboard" routerLinkActive="active" (click)="closeMobile()">📈 Seller Dashboard</a>
@@ -137,6 +139,11 @@
       </div>
     </div>
   </div>
+}
+
+<!-- ═══ Active Sellers Directory Modal ═══════════════════════════════ -->
+@if (showActiveSellersModal()) {
+  <app-active-sellers-modal (close)="showActiveSellersModal.set(false)"></app-active-sellers-modal>
 }
 
 <!-- ═══ Footer ════════════════════════════════════════════════════════ -->

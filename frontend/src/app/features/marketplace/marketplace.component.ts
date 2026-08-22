@@ -23,7 +23,10 @@ export class MarketplaceComponent implements OnInit {
 
   // Filter state
   filter: BikeFilter = { page: 1, limit: 12 };
+  searchQuery = '';
   searchBrand = '';
+  searchModel = '';
+  sellerCodeFilter = '';
   filterType  = '';
   filterCond  = '';
   maxPrice    = 0;
@@ -46,7 +49,16 @@ export class MarketplaceComponent implements OnInit {
   loadBikes(): void {
     this.loading.set(true);
     const f: BikeFilter = { page: this.page(), limit: this.limit, status: 'Active' };
+    if (this.searchQuery.trim()) {
+      if (this.searchQuery.trim().toUpperCase().startsWith('SLR-')) {
+        f.sellerCode = this.searchQuery.trim();
+      } else {
+        f.query = this.searchQuery.trim();
+      }
+    }
     if (this.searchBrand) f.brand = this.searchBrand;
+    if (this.searchModel) f.model = this.searchModel;
+    if (this.sellerCodeFilter) f.sellerCode = this.sellerCodeFilter;
     if (this.filterType)  f.bikeType = this.filterType;
     if (this.filterCond)  f.condition = this.filterCond;
     if (this.minPrice > 0) f.minPrice = this.minPrice;
@@ -77,7 +89,10 @@ export class MarketplaceComponent implements OnInit {
   }
 
   clearFilters(): void {
+    this.searchQuery = '';
     this.searchBrand = '';
+    this.searchModel = '';
+    this.sellerCodeFilter = '';
     this.filterType  = '';
     this.filterCond  = '';
     this.maxPrice    = 0;

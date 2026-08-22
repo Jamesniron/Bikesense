@@ -31,6 +31,28 @@ namespace BikeSense.Api.Controllers
             return Ok(users.Select(ToDto));
         }
 
+        [AllowAnonymous]
+        [HttpGet("sellers")]
+        public async Task<ActionResult<IEnumerable<SellerPublicInfoDto>>> GetPublicSellers()
+        {
+            var users = await _userRepository.GetAllUsersAsync();
+            var sellers = users
+                .Where(u => u.Status.Equals("Active", StringComparison.OrdinalIgnoreCase) &&
+                            u.Roles.Any(r => r.Name.Equals("Seller", StringComparison.OrdinalIgnoreCase) ||
+                                             r.Name.Equals("Dealer", StringComparison.OrdinalIgnoreCase)))
+                .Select(u => new SellerPublicInfoDto
+                {
+                    Id = u.Id,
+                    FullName = u.FullName,
+                    SellerCode = u.SellerCode ?? $"SLR-{u.Id:D6}",
+                    BikesListed = u.Bikes?.Count(b => b.Status.Equals("Active", StringComparison.OrdinalIgnoreCase)) ?? 0
+                })
+                .OrderByDescending(s => s.BikesListed)
+                .ToList();
+
+            return Ok(sellers);
+        }
+
         [HttpGet("{id}")]
         public async Task<ActionResult<UserDto>> GetUser(int id)
         {
@@ -145,6 +167,26 @@ namespace BikeSense.Api.Controllers
             return int.TryParse(raw, out var id) ? id : null;
         }
 
+        [HttpGet("seller-stats")]
+        public async Task<ActionResult<object>> GetSellerStats()
+        {
+            var allUsers = await _userRepository.GetAllUsersAsync();
+            var sellers = allUsers.Where(u => u.Roles.Any(r => r.Name.Equals("Seller", StringComparison.OrdinalIgnoreCase) || r.Name.Equals("Dealer", StringComparison.OrdinalIgnoreCase))).ToList();
+
+            var totalSellers = sellers.Count;
+            var activeSellers = sellers.Count(s => s.Status.Equals("Active", StringComparison.OrdinalIgnoreCase));
+            var verifiedSellers = sellers.Count(s => s.IsVerified);
+            var pendingVerificationSellers = sellers.Count(s => !s.IsVerified);
+
+            return Ok(new
+            {
+                totalSellers,
+                activeSellers,
+                verifiedSellers,
+                pendingVerificationSellers
+            });
+        }
+
         private static UserDto ToDto(User user) => new UserDto
         {
             Id = user.Id,
@@ -154,7 +196,11 @@ namespace BikeSense.Api.Controllers
             Status = user.Status,
             PhoneNumber = user.PhoneNumber,
             IsVerified = user.IsVerified,
-            CreatedDate = user.CreatedDate
+            CreatedDate = user.CreatedDate,
+            SellerCode = user.SellerCode ?? $"SLR-{user.Id:D6}",
+            TotalBikesListed = user.Bikes?.Count ?? 0,
+            ActiveListings = user.Bikes?.Count(b => b.Status.Equals("Active", StringComparison.OrdinalIgnoreCase)) ?? 0,
+            SoldBikes = user.Bikes?.Count(b => b.Status.Equals("Sold", StringComparison.OrdinalIgnoreCase)) ?? 0
         };
     }
 }

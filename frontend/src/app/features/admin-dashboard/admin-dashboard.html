@@ -12,26 +12,52 @@
       <span class="spinner spinner-lg"></span>
     </div>
   } @else {
-    <div class="grid-4 mb-8">
+    <!-- System Stat Cards -->
+    <div class="grid-4 mb-6">
       <div class="card p-5 stat-card">
         <div class="stat-icon" style="color: var(--cyan)">👥</div>
-        <div class="stat-value">{{ stats()?.totalUsers || 0 }}</div>
+        <div class="stat-value">{{ stats()?.totalUsers || stats()?.metrics?.totalUsers || 0 }}</div>
         <div class="stat-label">Total Users</div>
       </div>
       <div class="card p-5 stat-card">
         <div class="stat-icon" style="color: var(--emerald)">🏍️</div>
-        <div class="stat-value">{{ stats()?.totalBikes || 0 }}</div>
+        <div class="stat-value">{{ stats()?.totalBikes || stats()?.metrics?.totalListings || 0 }}</div>
         <div class="stat-label">Total Listings</div>
       </div>
       <div class="card p-5 stat-card">
         <div class="stat-icon" style="color: var(--amber)">⏳</div>
-        <div class="stat-value">{{ stats()?.pendingApprovals || 0 }}</div>
+        <div class="stat-value">{{ stats()?.pendingApprovals || stats()?.metrics?.pendingListings || 0 }}</div>
         <div class="stat-label">Pending Approvals</div>
       </div>
       <div class="card p-5 stat-card">
         <div class="stat-icon" style="color: var(--rose)">⚠️</div>
-        <div class="stat-value">{{ stats()?.reportedListings || 0 }}</div>
+        <div class="stat-value">{{ stats()?.reportedListings || stats()?.metrics?.totalReports || 0 }}</div>
         <div class="stat-label">Reported Listings</div>
+      </div>
+    </div>
+
+    <!-- Seller Statistics Section -->
+    <h3 class="mb-4 text-gradient-cyan">📊 Seller Overview Statistics</h3>
+    <div class="grid-4 mb-8">
+      <div class="card p-5 stat-card">
+        <div class="stat-icon" style="color: var(--cyan)">🏷️</div>
+        <div class="stat-value">{{ stats()?.metrics?.sellers || 0 }}</div>
+        <div class="stat-label">Total Sellers</div>
+      </div>
+      <div class="card p-5 stat-card">
+        <div class="stat-icon" style="color: var(--emerald)">✅</div>
+        <div class="stat-value">{{ stats()?.metrics?.activeSellers || 0 }}</div>
+        <div class="stat-label">Active Sellers</div>
+      </div>
+      <div class="card p-5 stat-card">
+        <div class="stat-icon" style="color: var(--cyan)">🛡️</div>
+        <div class="stat-value">{{ stats()?.metrics?.verifiedSellers || 0 }}</div>
+        <div class="stat-label">Verified Sellers</div>
+      </div>
+      <div class="card p-5 stat-card">
+        <div class="stat-icon" style="color: var(--amber)">🕒</div>
+        <div class="stat-value">{{ stats()?.metrics?.pendingVerificationSellers || 0 }}</div>
+        <div class="stat-label">Pending Verification Sellers</div>
       </div>
     </div>
 

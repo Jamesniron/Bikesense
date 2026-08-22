@@ -65,6 +65,7 @@ export class AddBikeComponent implements OnInit {
 
   // Step 6 Uploads
   documents = signal<any>({ regBook: null, insuranceCert: null, serviceRecords: null });
+  bikeBookImageUrl = signal<string | null>(null);
   images = signal<string[]>([]);
   primaryImageIndex = signal<number>(0);
   imageDragOver = signal<boolean>(false);
@@ -108,7 +109,8 @@ export class AddBikeComponent implements OnInit {
       accidentHistory: ['None', Validators.required],
       serviceHistory: ['Full', Validators.required],
       insuranceStatus: ['Active', Validators.required],
-      regBookAvailable: ['Yes', Validators.required]
+      regBookAvailable: ['Yes', Validators.required],
+      chassisNumber: ['', Validators.required]
     });
 
     this.step3Form = this.fb.group({
@@ -244,15 +246,46 @@ export class AddBikeComponent implements OnInit {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files.length > 0) {
       const file = input.files[0];
+
       const docs = this.documents();
-      docs[field] = file.name;
+      docs[field] = 'Uploading...';
       this.documents.set({ ...docs });
+
+      this.seller.uploadImages([file]).subscribe({
+        next: (urls) => {
+          if (urls && urls.length > 0) {
+            const updated = this.documents();
+            updated[field] = file.name;
+            this.documents.set({ ...updated });
+
+            if (field === 'regBook') {
+              this.bikeBookImageUrl.set(urls[0]);
+            }
+            this.toast.success('Document uploaded successfully.');
+          }
+        },
+        error: (err) => {
+          const updated = this.documents();
+          updated[field] = null;
+          this.documents.set({ ...updated });
+
+          if (field === 'regBook') {
+            this.bikeBookImageUrl.set(null);
+          }
+          const msg = typeof err?.error === 'string' ? err.error : (err?.error?.message || 'Document upload failed. Please try again.');
+          this.toast.error(msg);
+        }
+      });
+      input.value = '';
     }
   }
   removeDocument(field: string): void {
     const docs = this.documents();
     docs[field] = null;
     this.documents.set({ ...docs });
+    if (field === 'regBook') {
+      this.bikeBookImageUrl.set(null);
+    }
   }
 
   onImageDrop(event: DragEvent): void {
@@ -337,6 +370,24 @@ export class AddBikeComponent implements OnInit {
   }
 
   publishListing(): void {
+    if (!this.step2Form.get('chassisNumber')?.value?.trim()) {
+      this.toast.error('Chassis number is required.');
+      this.currentStep.set(2);
+      return;
+    }
+
+    if (!this.bikeBookImageUrl()) {
+      this.toast.error('Vehicle Book is required to complete the bike listing.');
+      this.currentStep.set(6);
+      return;
+    }
+
+    if (this.images().length < 3) {
+      this.toast.error('Please upload at least 3 bike photos.');
+      this.currentStep.set(6);
+      return;
+    }
+
     this.loading.set(true);
     const s1 = this.step1Form.value;
     const s2 = this.step2Form.value;
@@ -353,6 +404,8 @@ export class AddBikeComponent implements OnInit {
       price: s3.price, condition: s2.condition, ownerCount: s2.ownerCount,
       insurance: s2.insuranceStatus, registration: 'Registered', serviceHistory: s2.serviceHistory,
       accidentHistory: s2.accidentHistory, description: s4.description, location: `${s5.city}, ${s5.district}`,
+      chassisNumber: s2.chassisNumber ? String(s2.chassisNumber).trim().toUpperCase() : '',
+      bikeBookImageUrl: this.bikeBookImageUrl() || '',
       imageUrls: this.images(),
       additionalFeatures: this.additionalFeatures()
     };
@@ -369,11 +422,48 @@ export class AddBikeComponent implements OnInit {
           : 'Listing submitted successfully! Pending admin approval.');
         this.router.navigate(['/seller/listings']);
       },
-      error: () => {
-        this.toast.error(isEdit ? 'Failed to update listing.' : 'Failed to create listing.');
+      error: (err) => {
+        const errorMsg = this.extractErrorMessage(err);
+        this.toast.error(errorMsg);
+        if (errorMsg.toLowerCase().includes('chassis')) {
+          this.currentStep.set(2);
+        } else if (errorMsg.toLowerCase().includes('vehicle book')) {
+          this.currentStep.set(6);
+        }
         this.loading.set(false);
       }
     });
+  }
+
+  private extractErrorMessage(err: any): string {
+    if (!err) return 'Failed to create listing.';
+    if (typeof err.error === 'string' && err.error.trim()) {
+      return err.error;
+    }
+    if (err.error?.errors && typeof err.error.errors === 'object') {
+      const messages: string[] = [];
+      for (const key of Object.keys(err.error.errors)) {
+        const val = err.error.errors[key];
+        if (Array.isArray(val)) {
+          messages.push(...val);
+        } else if (typeof val === 'string') {
+          messages.push(val);
+        }
+      }
+      if (messages.length > 0) {
+        return messages.join(' ');
+      }
+    }
+    if (err.error?.message) {
+      return err.error.message;
+    }
+    if (err.error?.title) {
+      return err.error.title;
+    }
+    if (err.message) {
+      return err.message;
+    }
+    return 'Failed to create listing.';
   }
 
   formatPrice(p: number): string { return `Rs. ${p.toLocaleString()}`; }

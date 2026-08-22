@@ -18,44 +18,66 @@ namespace BikeSense.Api.Infrastructure.Repositories
         }
 
         public async Task<IEnumerable<Bike>> GetBikesAsync(string? brand, string? type, decimal? maxPrice, bool onlyVerified,
-            string? status = null, int? sellerId = null)
+            string? status = null, int? sellerId = null, string? model = null, string? sellerCode = null, string? query = null)
         {
-            var query = _context.Bikes
+            var q = _context.Bikes
                 .Include(b => b.BikeImages)
                 .Include(b => b.Seller)
                 .AsQueryable();
 
             if (!string.IsNullOrEmpty(brand))
             {
-                query = query.Where(b => b.Brand.ToLower() == brand.ToLower());
+                q = q.Where(b => b.Brand.ToLower() == brand.ToLower());
+            }
+
+            if (!string.IsNullOrEmpty(model))
+            {
+                q = q.Where(b => b.Model.ToLower().Contains(model.ToLower()));
             }
 
             if (!string.IsNullOrEmpty(type))
             {
-                query = query.Where(b => b.BikeType.ToLower() == type.ToLower());
+                q = q.Where(b => b.BikeType.ToLower() == type.ToLower());
+            }
+
+            if (!string.IsNullOrEmpty(sellerCode))
+            {
+                var codeLower = sellerCode.Trim().ToLower();
+                q = q.Where(b => b.Seller != null && b.Seller.SellerCode != null && b.Seller.SellerCode.ToLower() == codeLower);
+            }
+
+            if (!string.IsNullOrEmpty(query))
+            {
+                var searchTerm = query.Trim().ToLower();
+                q = q.Where(b =>
+                    (b.Seller != null && b.Seller.SellerCode != null && b.Seller.SellerCode.ToLower() == searchTerm) ||
+                    b.Brand.ToLower().Contains(searchTerm) ||
+                    b.Model.ToLower().Contains(searchTerm) ||
+                    b.Title.ToLower().Contains(searchTerm) ||
+                    b.BikeType.ToLower().Contains(searchTerm));
             }
 
             if (maxPrice.HasValue)
             {
-                query = query.Where(b => b.Price <= maxPrice.Value);
+                q = q.Where(b => b.Price <= maxPrice.Value);
             }
 
             if (onlyVerified)
             {
-                query = query.Where(b => !b.IsSuspicious);
+                q = q.Where(b => !b.IsSuspicious);
             }
 
             if (!string.IsNullOrEmpty(status))
             {
-                query = query.Where(b => b.Status.ToLower() == status.ToLower());
+                q = q.Where(b => b.Status.ToLower() == status.ToLower());
             }
 
             if (sellerId.HasValue)
             {
-                query = query.Where(b => b.SellerId == sellerId.Value);
+                q = q.Where(b => b.SellerId == sellerId.Value);
             }
 
-            return await query.OrderByDescending(b => b.CreatedDate).ToListAsync();
+            return await q.OrderByDescending(b => b.CreatedDate).ToListAsync();
         }
 
         public async Task<Bike?> GetBikeByIdAsync(int id)

@@ -34,10 +34,30 @@ namespace BikeSense.Api.Controllers
             [FromQuery] decimal? maxPrice,
             [FromQuery] bool onlyVerified = false,
             [FromQuery] string? status = null,
-            [FromQuery] int? sellerId = null)
+            [FromQuery] int? sellerId = null,
+            [FromQuery] string? model = null,
+            [FromQuery] string? sellerCode = null,
+            [FromQuery] string? query = null)
         {
-            var bikes = await _bikeRepository.GetBikesAsync(brand, type, maxPrice, onlyVerified, status, sellerId);
+            var bikes = await _bikeRepository.GetBikesAsync(brand, type, maxPrice, onlyVerified, status, sellerId, model, sellerCode, query);
             return Ok(bikes.Select(b => BikeMapper.ToDto(b, BaseUrl)));
+        }
+
+        [Authorize(Roles = "Administrator")]
+        [HttpGet("admin")]
+        public async Task<ActionResult<IEnumerable<AdminBikeDto>>> GetAdminBikes(
+            [FromQuery] string? brand,
+            [FromQuery] string? type,
+            [FromQuery] decimal? maxPrice,
+            [FromQuery] bool onlyVerified = false,
+            [FromQuery] string? status = null,
+            [FromQuery] int? sellerId = null,
+            [FromQuery] string? model = null,
+            [FromQuery] string? sellerCode = null,
+            [FromQuery] string? query = null)
+        {
+            var bikes = await _bikeRepository.GetBikesAsync(brand, type, maxPrice, onlyVerified, status, sellerId, model, sellerCode, query);
+            return Ok(bikes.Select(b => BikeMapper.ToAdminDto(b, BaseUrl)));
         }
 
         [HttpGet("{id}")]
@@ -56,10 +76,60 @@ namespace BikeSense.Api.Controllers
             return Ok(BikeMapper.ToDto(bike, BaseUrl));
         }
 
+        [Authorize(Roles = "Administrator")]
+        [HttpGet("{id}/admin")]
+        public async Task<ActionResult<AdminBikeDto>> GetAdminBike(int id)
+        {
+            var bike = await _bikeRepository.GetBikeByIdAsync(id);
+            if (bike == null)
+            {
+                return NotFound("listing not found.");
+            }
+
+            return Ok(BikeMapper.ToAdminDto(bike, BaseUrl));
+        }
+
+        [Authorize(Roles = "Administrator")]
+        [HttpGet("/api/admin/bikes/{bikeId}/verification")]
+        public async Task<ActionResult<AdminBikeDto>> GetBikeVerification(int bikeId)
+        {
+            var bike = await _bikeRepository.GetBikeByIdAsync(bikeId);
+            if (bike == null)
+            {
+                return NotFound("listing not found.");
+            }
+
+            return Ok(BikeMapper.ToAdminDto(bike, BaseUrl));
+        }
+
         [Authorize]
         [HttpPost]
         public async Task<ActionResult<BikeDto>> CreateBike(BikeCreateDto dto)
         {
+            if (string.IsNullOrWhiteSpace(dto.BikeBookImageUrl))
+            {
+                return BadRequest("Vehicle Book is required to complete the bike listing.");
+            }
+
+            if (string.IsNullOrWhiteSpace(dto.ChassisNumber))
+            {
+                return BadRequest("Chassis number is required.");
+            }
+
+            var normalizedChassis = dto.ChassisNumber.Trim().ToUpperInvariant();
+            dto.ChassisNumber = normalizedChassis;
+
+            var existingBikes = await _bikeRepository.GetBikesAsync(null, null, null, false, null, null, null, null, null);
+            if (existingBikes.Any(b => !string.IsNullOrEmpty(b.ChassisNumber) && b.ChassisNumber.Trim().Equals(normalizedChassis, StringComparison.OrdinalIgnoreCase)))
+            {
+                return BadRequest("A bike with this Chassis Number already exists.");
+            }
+
+            if (dto.ImageUrls == null || dto.ImageUrls.Length < 3)
+            {
+                return BadRequest("Please upload at least 3 bike photos.");
+            }
+
             var userId = GetCurrentUserId();
             if (userId == null)
             {
@@ -83,9 +153,16 @@ namespace BikeSense.Api.Controllers
             ReplaceImages(bike, dto.ImageUrls, BaseUrl);
 
             await _bikeRepository.AddBikeAsync(bike);
-            if (!await _bikeRepository.SaveAsync())
+            try
             {
-                return BadRequest("Failed to save listing changes.");
+                if (!await _bikeRepository.SaveAsync())
+                {
+                    return BadRequest("Failed to save listing changes.");
+                }
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+            {
+                return BadRequest("A bike with this Chassis Number already exists.");
             }
 
             bike.Seller = user;
@@ -96,6 +173,30 @@ namespace BikeSense.Api.Controllers
         [HttpPut("{id}")]
         public async Task<ActionResult<BikeDto>> UpdateBike(int id, BikeCreateDto dto)
         {
+            if (string.IsNullOrWhiteSpace(dto.BikeBookImageUrl))
+            {
+                return BadRequest("Vehicle Book is required to complete the bike listing.");
+            }
+
+            if (string.IsNullOrWhiteSpace(dto.ChassisNumber))
+            {
+                return BadRequest("Chassis number is required.");
+            }
+
+            var normalizedChassis = dto.ChassisNumber.Trim().ToUpperInvariant();
+            dto.ChassisNumber = normalizedChassis;
+
+            var existingBikes = await _bikeRepository.GetBikesAsync(null, null, null, false, null, null, null, null, null);
+            if (existingBikes.Any(b => b.Id != id && !string.IsNullOrEmpty(b.ChassisNumber) && b.ChassisNumber.Trim().Equals(normalizedChassis, StringComparison.OrdinalIgnoreCase)))
+            {
+                return BadRequest("A bike with this Chassis Number already exists.");
+            }
+
+            if (dto.ImageUrls != null && dto.ImageUrls.Length > 0 && dto.ImageUrls.Length < 3)
+            {
+                return BadRequest("Please upload at least 3 bike photos.");
+            }
+
             var bike = await _bikeRepository.GetBikeByIdAsync(id);
             if (bike == null)
             {
@@ -111,14 +212,19 @@ namespace BikeSense.Api.Controllers
             ApplyDto(bike, dto);
             bike.IsSuspicious = await DetectSuspiciousAsync(dto);
 
-            // Only swap images when the client actually sent a set, so an edit
-            // that leaves images untouched doesn't wipe the existing gallery.
             if (dto.ImageUrls != null && dto.ImageUrls.Length > 0)
             {
                 ReplaceImages(bike, dto.ImageUrls, BaseUrl);
             }
 
-            await _bikeRepository.SaveAsync();
+            try
+            {
+                await _bikeRepository.SaveAsync();
+            }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+            {
+                return BadRequest("A bike with this Chassis Number already exists.");
+            }
 
             return Ok(BikeMapper.ToDto(bike, BaseUrl));
         }
@@ -261,6 +367,10 @@ namespace BikeSense.Api.Controllers
             bike.Location = dto.Location;
             bike.ChassisNumber = dto.ChassisNumber;
             bike.EngineNumber = dto.EngineNumber;
+            if (!string.IsNullOrEmpty(dto.BikeBookImageUrl))
+            {
+                bike.BikeBookImageUrl = BikeMapper.ToRelativeUrl(dto.BikeBookImageUrl, BaseUrl);
+            }
             bike.AdditionalFeatures = BikeMapper.SerializeFeatures(dto.AdditionalFeatures);
         }
 

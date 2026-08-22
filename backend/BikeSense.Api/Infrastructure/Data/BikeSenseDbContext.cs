@@ -66,6 +66,14 @@ namespace BikeSense.Api.Infrastructure.Data
             );
 
             // Configurations
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.SellerCode)
+                .IsUnique();
+
+            modelBuilder.Entity<Bike>()
+                .HasIndex(b => b.ChassisNumber)
+                .IsUnique();
+
             modelBuilder.Entity<Bike>()
                 .Property(b => b.Price)
                 .HasPrecision(18, 2);

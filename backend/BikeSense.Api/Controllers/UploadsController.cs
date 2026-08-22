@@ -19,7 +19,7 @@ namespace BikeSense.Api.Controllers
     public class UploadsController : ControllerBase
     {
         private const long MaxBytesPerFile = 5 * 1024 * 1024; // 5 MB
-        private static readonly string[] AllowedExtensions = { ".jpg", ".jpeg", ".png", ".webp", ".gif" };
+        private static readonly string[] AllowedExtensions = { ".jpg", ".jpeg", ".png", ".webp", ".gif", ".pdf" };
 
         private readonly IWebHostEnvironment _environment;
 

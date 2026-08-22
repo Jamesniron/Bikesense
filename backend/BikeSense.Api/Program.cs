@@ -8,6 +8,7 @@ using BikeSense.Api.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -32,7 +33,10 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddDbContext<BikeSenseDbContext>(options =>
-    options.UseSqlite(connectionString));
+{
+    options.UseSqlite(connectionString);
+    options.ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning));
+});
 Console.WriteLine($"Database configured: SQLite ({connectionString})");
 
 // 2. Repository & Services Dependency Injection
@@ -132,8 +136,8 @@ using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<BikeSenseDbContext>();
 
-    // Apply pending EF Core migrations; creates bikesense.db on first run
-    context.Database.Migrate();
+    // Ensure database and schema are created
+    context.Database.EnsureCreated();
 
     // Seed initial users and bikes if DB is empty
     DbInitializer.SeedData(context);

@@ -42,6 +42,7 @@
               <th>ID</th>
               <th>Title</th>
               <th>Seller</th>
+              <th>Chassis & Documents (Admin Only)</th>
               <th>Price</th>
               <th>Status</th>
               <th>AI Flag</th>
@@ -55,7 +56,20 @@
                 <td class="font-bold">
                   <a [routerLink]="['/bike', bike.id]" class="text-cyan">{{ bike.title }}</a>
                 </td>
-                <td>{{ bike.sellerName }}</td>
+                <td>
+                  <div class="font-semibold">{{ bike.sellerName }}</div>
+                  @if (bike.sellerCode) { <span class="badge badge-cyan text-[10px]">{{ bike.sellerCode }}</span> }
+                </td>
+                <td>
+                  <div class="text-xs">
+                    <div><strong>Chassis:</strong> {{ bike.chassisNumber || 'Not provided' }}</div>
+                    @if (bike.bikeBookImageUrl) {
+                      <a [href]="bike.bikeBookImageUrl" target="_blank" class="text-cyan underline">📄 View Bike Book Photo</a>
+                    } @else {
+                      <span class="text-muted">No document photo</span>
+                    }
+                  </div>
+                </td>
                 <td>{{ formatPrice(bike.price) }}</td>
                 <td>
                   <span class="badge" 

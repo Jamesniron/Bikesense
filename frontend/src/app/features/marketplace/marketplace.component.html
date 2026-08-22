@@ -36,6 +36,13 @@
   <div class="container">
     <div class="filter-bar">
       <div class="filter-row">
+        <!-- Search Input (Brand, Model, Category, Seller Code) -->
+        <div class="form-group" style="min-width: 220px">
+          <label class="form-label">Search Query / Seller Code</label>
+          <input type="text" class="form-control" id="filter-search-query" [(ngModel)]="searchQuery"
+                 (keyup.enter)="applyFilters()" placeholder="e.g. Yamaha, FZ, SLR-000002">
+        </div>
+
         <!-- Brand Filter -->
         <div class="form-group">
           <label class="form-label">Brand</label>

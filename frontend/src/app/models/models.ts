@@ -25,14 +25,14 @@ export interface Bike {
   sellerId: number;
   sellerName: string;
   sellerPhone: string;
+  sellerCode?: string;
   isSuspicious: boolean;
   createdDate: string;
   imageUrls: string[];
   
-  // Enterprise Details & Mock Fields
+  // Enterprise Details & Verification Status
   status?: 'Active' | 'Pending' | 'Rejected' | 'Sold' | 'Archived';
-  chassisNumber?: string; // Step 2
-  engineNumber?: string;  // Step 2
+  isDocumentsVerified?: boolean;
   documents?: {           // Step 3
     regBook?: string;
     insuranceCert?: string;
@@ -46,6 +46,19 @@ export interface Bike {
   additionalFeatures?: string[]; // Step 6
 }
 
+export interface AdminBike extends Bike {
+  chassisNumber?: string;
+  engineNumber?: string;
+  bikeBookImageUrl?: string;
+}
+
+export interface SellerPublicInfo {
+  id: number;
+  fullName: string;
+  sellerCode: string;
+  bikesListed: number;
+}
+
 export interface Enquiry {
   id: number;
   buyerName: string;
@@ -57,6 +70,7 @@ export interface Enquiry {
 
 export interface BikeFilter {
   brand?: string;
+  model?: string;
   bikeType?: string;
   minPrice?: number;
   maxPrice?: number;
@@ -68,6 +82,8 @@ export interface BikeFilter {
   page?: number;
   limit?: number;
   status?: string;
+  sellerCode?: string;
+  query?: string;
 }
 
 export interface PagedResult<T> {
@@ -102,6 +118,7 @@ export interface BikeCreate {
   location: string;
   chassisNumber?: string;
   engineNumber?: string;
+  bikeBookImageUrl?: string;
   documents?: {
     regBook?: string;
     insuranceCert?: string;
@@ -146,6 +163,7 @@ export interface AuthResponse {
   fullName: string;
   email: string;
   userId: number;
+  sellerCode?: string;
 }
 
 export interface TokenPayload {
@@ -163,8 +181,13 @@ export interface User {
   email: string;
   role: 'Buyer' | 'Seller' | 'Dealer' | 'Administrator';
   status: 'Active' | 'Suspended';
+  isVerified?: boolean;
   phoneNumber?: string;
   createdDate: string;
+  sellerCode?: string;
+  totalBikesListed?: number;
+  activeListings?: number;
+  soldBikes?: number;
 }
 
 // ─── Reports ──────────────────────────────────────────────────────────────

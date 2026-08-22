@@ -50,8 +50,12 @@ namespace BikeSense.Api.Core.DTOs
         [Required]
         public string Location { get; set; } = "Colombo";
 
-        public string? ChassisNumber { get; set; }
+        [Required(ErrorMessage = "Chassis number is required.")]
+        public string ChassisNumber { get; set; } = string.Empty;
         public string? EngineNumber { get; set; }
+
+        [Required(ErrorMessage = "Vehicle Book is required to complete the bike listing.")]
+        public string BikeBookImageUrl { get; set; } = string.Empty;
 
         public string[]? ImageUrls { get; set; }
         public string[]? AdditionalFeatures { get; set; }

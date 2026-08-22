@@ -21,8 +21,10 @@
             <tr>
               <th>ID</th>
               <th>Name</th>
+              <th>Seller Code</th>
               <th>Email</th>
               <th>Role</th>
+              <th>Listing Stats (Listed / Active / Sold)</th>
               <th>Status</th>
               <th>Joined Date</th>
               <th class="text-center">Actions</th>
@@ -33,8 +35,16 @@
               <tr>
                 <td>#{{ user.id }}</td>
                 <td class="font-bold">{{ user.fullName }}</td>
+                <td><span class="badge badge-cyan font-mono">{{ user.sellerCode || ('SLR-' + user.id) }}</span></td>
                 <td>{{ user.email }}</td>
                 <td><span class="badge" [class]="getRoleClass(user.role)">{{ user.role }}</span></td>
+                <td>
+                  <div class="text-xs">
+                    <span class="font-semibold text-primary">{{ user.totalBikesListed || 0 }} Total</span> &middot;
+                    <span class="text-emerald">{{ user.activeListings || 0 }} Active</span> &middot;
+                    <span class="text-muted">{{ user.soldBikes || 0 }} Sold</span>
+                  </div>
+                </td>
                 <td>
                   <span class="badge" [class.badge-emerald]="user.status === 'Active'" [class.badge-rose]="user.status !== 'Active'">
                     {{ user.status }}

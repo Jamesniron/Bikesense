@@ -17,8 +17,11 @@ export class BikeService {
   getBikes(filter: BikeFilter = {}): Observable<PagedResult<Bike>> {
     let params = new HttpParams();
     if (filter.brand) params = params.set('brand', filter.brand);
+    if (filter.model) params = params.set('model', filter.model);
     if (filter.bikeType) params = params.set('type', filter.bikeType);
     if (filter.maxPrice) params = params.set('maxPrice', String(filter.maxPrice));
+    if (filter.sellerCode) params = params.set('sellerCode', filter.sellerCode);
+    if (filter.query) params = params.set('query', filter.query);
 
     // Buyers only ever see approved listings unless a status is requested explicitly
     params = params.set('status', filter.status ?? 'Active');

@@ -4,11 +4,12 @@ import { AuthService } from './services/auth.service';
 import { ToastService } from './services/toast.service';
 import { DialogService } from './services/dialog.service';
 import { CommonModule } from '@angular/common';
+import { ActiveSellersModalComponent } from './features/buyer-dashboard/active-sellers-modal/active-sellers-modal.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, CommonModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, CommonModule, ActiveSellersModalComponent],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
@@ -20,6 +21,7 @@ export class AppComponent {
 
   scrolled    = signal(false);
   mobileOpen  = signal(false);
+  showActiveSellersModal = signal(false);
 
   @HostListener('window:scroll')
   onScroll() {

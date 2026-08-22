@@ -14,6 +14,10 @@ namespace BikeSense.Api.Core.DTOs
         public string? PhoneNumber { get; set; }
         public bool IsVerified { get; set; }
         public DateTime CreatedDate { get; set; }
+        public string? SellerCode { get; set; }
+        public int TotalBikesListed { get; set; }
+        public int ActiveListings { get; set; }
+        public int SoldBikes { get; set; }
     }
 
     public class UserUpdateDto

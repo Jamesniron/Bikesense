@@ -1,0 +1,105 @@
+<div class="active-sellers-overlay animate-in" (click)="closeModal()">
+  <div class="active-sellers-dialog card p-5" (click)="$event.stopPropagation()">
+    <!-- Header -->
+    <div class="flex justify-between items-center pb-3 border-b border-divider mb-4">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">🏪</span>
+        <div>
+          <h3 class="m-0 text-base font-bold text-gradient-cyan">Active Sellers & Inventory</h3>
+          <p class="text-[11px] text-muted m-0">Click a seller to view their listed motorcycle inventory.</p>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-xs text-muted text-base" (click)="closeModal()" aria-label="Close">✕</button>
+    </div>
+
+    <!-- Content -->
+    @if (loading()) {
+      <div class="flex justify-center items-center py-12">
+        <span class="spinner spinner-md"></span>
+      </div>
+    } @else if (sellersWithBikes().length === 0) {
+      <div class="text-center py-8 text-muted text-xs">
+        <p>No active sellers currently available.</p>
+      </div>
+    } @else {
+      <div class="sellers-scroll-area flex flex-col gap-4">
+        @for (seller of sellersWithBikes(); track seller.id) {
+          <div class="seller-card card p-4 border border-divider transition-all" 
+               [class.border-cyan]="expandedSellerId() === seller.id">
+            
+            <!-- Seller Info Header: SLR-000124 - John Silva -->
+            <div class="flex flex-wrap justify-between items-center gap-2 pb-2.5 border-b border-divider text-xs">
+              <div class="flex items-center gap-2">
+                <button type="button" 
+                        class="btn-seller-name font-bold text-sm text-gradient-cyan flex items-center gap-1.5 hover:underline cursor-pointer"
+                        (click)="toggleSellerExpand(seller.id)"
+                        [title]="'Click to view bike inventory for ' + seller.sellerCode + ' - ' + seller.fullName">
+                  <span>{{ seller.sellerCode }} - {{ seller.fullName }}</span>
+                  <span class="text-[10px] text-cyan opacity-80">{{ expandedSellerId() === seller.id ? '▲' : '▼' }}</span>
+                </button>
+
+                <!-- Seller ID Copy Feature -->
+                <button type="button" 
+                        class="btn btn-outline btn-xs copy-btn" 
+                        (click)="copySellerId(seller.sellerCode, $event)" 
+                        [title]="'Copy Seller ID ' + seller.sellerCode">
+                  @if (copiedCode() === seller.sellerCode) {
+                    ✓ Copied
+                  } @else {
+                    📋 Copy
+                  }
+                </button>
+              </div>
+
+              <!-- Active Listings Count -->
+              <span class="badge badge-cyan text-[11px] font-bold cursor-pointer" (click)="toggleSellerExpand(seller.id)">
+                Active Listings: {{ seller.activeBikes.length > 0 ? seller.activeBikes.length : seller.bikesListed }}
+              </span>
+            </div>
+
+            <!-- Bike Image Grid (50x50 px images, compact grid) -->
+            @if (expandedSellerId() === seller.id) {
+              <div class="mt-3 animate-in">
+                @if (seller.activeBikes.length === 0) {
+                  <p class="text-[11px] text-muted italic py-1">No active listings available for this seller.</p>
+                } @else {
+                  <!-- Compact Grid Layout -->
+                  <div class="bike-50px-grid">
+                    @for (bike of seller.activeBikes; track bike.id) {
+                      <div class="bike-grid-thumb-card card p-2 border border-divider hover:border-cyan flex items-center gap-2.5">
+                        <!-- Exact 50x50 px Image Thumbnail -->
+                        <img [src]="bike.imageUrls?.[0] || '/bike-placeholder.svg'" 
+                             [alt]="bike.title" 
+                             class="thumb-50px" />
+
+                        <!-- Relevant Bike / Model Name & Price -->
+                        <div class="flex-1 overflow-hidden leading-tight text-left">
+                          <a [routerLink]="['/bike', bike.id]" 
+                             (click)="closeModal()" 
+                             class="font-bold text-xs truncate block hover:text-cyan transition-colors"
+                             [title]="bike.brand + ' ' + bike.model + ' (' + bike.year + ')'">
+                            {{ bike.brand }} {{ bike.model }}
+                          </a>
+                          <div class="text-[10px] text-muted truncate">{{ bike.year }} &middot; {{ bike.mileage.toLocaleString() }} km</div>
+                          <div class="font-bold text-cyan text-[11px] mt-0.5">{{ formatPrice(bike.price) }}</div>
+                        </div>
+
+                        <a [routerLink]="['/bike', bike.id]" (click)="closeModal()" class="text-cyan text-[11px] font-semibold hover:underline flex-shrink-0">View →</a>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            } @else {
+              <!-- Compact Hint when collapsed -->
+              <div class="mt-2 text-[11px] text-muted flex justify-between items-center cursor-pointer" (click)="toggleSellerExpand(seller.id)">
+                <span>Click seller name to view 50x50 bike gallery...</span>
+                <span class="text-cyan font-semibold">View Bikes →</span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</div>

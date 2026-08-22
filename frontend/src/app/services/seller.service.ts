@@ -125,6 +125,7 @@ export class SellerService {
       location: data.location,
       chassisNumber: data.chassisNumber ?? null,
       engineNumber: data.engineNumber ?? null,
+      bikeBookImageUrl: data.bikeBookImageUrl ?? null,
       imageUrls: data.imageUrls ?? [],
       additionalFeatures: data.additionalFeatures ?? []
     };

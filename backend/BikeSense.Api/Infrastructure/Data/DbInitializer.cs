@@ -3,6 +3,7 @@ using System.Linq;
 using BikeSense.Api.Core.Entities;
 using BikeSense.Api.Core.Mapping;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace BikeSense.Api.Infrastructure.Data
 {
@@ -15,9 +16,10 @@ namespace BikeSense.Api.Infrastructure.Data
 
         public static void SeedData(BikeSenseDbContext context)
         {
-            // If already seeded
+            // If already seeded, make sure all users have seller codes
             if (context.Users.Any())
             {
+                EnsureSellerCodes(context);
                 return;
             }
 
@@ -317,6 +319,42 @@ namespace BikeSense.Api.Infrastructure.Data
             context.Bikes.Add(bike5);
 
             context.SaveChanges();
+            EnsureSellerCodes(context);
+        }
+
+        public static void EnsureSellerCodes(BikeSenseDbContext context)
+        {
+            try
+            {
+                context.Database.ExecuteSqlRaw("ALTER TABLE Users ADD COLUMN SellerCode TEXT;");
+            }
+            catch { /* Column may already exist */ }
+
+            try
+            {
+                context.Database.ExecuteSqlRaw("ALTER TABLE Bikes ADD COLUMN BikeBookImageUrl TEXT;");
+            }
+            catch { /* Column may already exist */ }
+
+            try
+            {
+                context.Database.ExecuteSqlRaw("CREATE UNIQUE INDEX IF NOT EXISTS IX_Bikes_ChassisNumber ON Bikes(ChassisNumber) WHERE ChassisNumber IS NOT NULL;");
+            }
+            catch { /* Index may already exist */ }
+
+            try
+            {
+                var usersWithoutCode = context.Users.Where(u => string.IsNullOrEmpty(u.SellerCode)).ToList();
+                if (usersWithoutCode.Any())
+                {
+                    foreach (var u in usersWithoutCode)
+                    {
+                        u.SellerCode = $"SLR-{u.Id:D6}";
+                    }
+                    context.SaveChanges();
+                }
+            }
+            catch { }
         }
 
         private static void ApplyDemoSecurityQuestion(PasswordHasher<User> hasher, User user)

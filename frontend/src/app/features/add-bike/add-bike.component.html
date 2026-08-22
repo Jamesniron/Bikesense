@@ -137,6 +137,10 @@
                 <option value="No">Not Available</option>
               </select>
             </div>
+            <div class="form-group">
+              <label class="form-label">Chassis Number (Admin Verification Only) *</label>
+              <input type="text" class="form-control" formControlName="chassisNumber" placeholder="e.g. ME4JF56A9J810332" />
+            </div>
           </div>
         </form>
       </div>
@@ -261,7 +265,13 @@
         <p class="text-sm text-muted mb-6">Upload bike images and required documents.</p>
         
         <!-- Images -->
-        <h4 class="mb-2 font-semibold">Bike Images</h4>
+        <h4 class="mb-2 font-semibold">Bike Images <span class="text-xs text-rose">* (Minimum 3 photos required)</span></h4>
+        
+        @if (images().length < 3) {
+          <div class="card p-3 mb-4 text-xs font-semibold text-rose" style="background: rgba(244, 63, 94, 0.1); border-color: var(--rose);">
+            ⚠️ Please upload at least 3 bike photos. Currently uploaded: {{ images().length }}/3
+          </div>
+        }
         <div class="image-dropzone mb-6 card border-dashed" 
              [class.drag-over]="imageDragOver()"
              (dragover)="$event.preventDefault(); imageDragOver.set(true)"
@@ -291,14 +301,14 @@
         }
 
         <!-- Documents -->
-        <h4 class="mb-2 font-semibold mt-4">Verification Documents (Optional)</h4>
+        <h4 class="mb-2 font-semibold mt-4">Verification Documents</h4>
         <div class="flex flex-col gap-3">
           <!-- Reg Book -->
-          <div class="card p-3 flex justify-between items-center text-sm">
-            <div>Registration Book</div>
+          <div class="card p-3 flex justify-between items-center text-sm" [style.border-color]="!documents().regBook ? 'var(--rose)' : ''">
+            <div>Registration Book <span class="text-xs text-rose">* (Mandatory)</span></div>
             <div>
               @if (documents().regBook) { <span class="badge badge-emerald">📄 {{ documents().regBook }}</span> <button class="btn btn-ghost btn-xs" (click)="removeDocument('regBook')">✕</button> }
-              @else { <label class="btn btn-outline btn-xs cursor-pointer">Upload <input type="file" class="hidden" (change)="onFileSelect('regBook', $event)" /></label> }
+              @else { <label class="btn btn-outline btn-xs cursor-pointer">Upload <input type="file" class="hidden" accept="image/*,.pdf" (change)="onFileSelect('regBook', $event)" /></label> }
             </div>
           </div>
           <!-- Insurance -->

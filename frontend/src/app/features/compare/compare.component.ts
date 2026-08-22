@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -32,13 +32,19 @@ export class CompareComponent implements OnInit {
     { bike: null, valuation: null, loading: false },
   ]);
 
+  searchQuery = ['', '', ''];
+  selectedBrand = ['', '', ''];
+  selectedCategory = ['', '', ''];
   searchIds = ['', '', ''];
+  selectedModel = ['', '', ''];
+
   availableBikes = signal<Bike[]>([]);
   analytics = signal<any>(null);
 
   readonly specKeys: { label: string; key: keyof Bike; unit?: string }[] = [
     { label: 'Brand',       key: 'brand' },
     { label: 'Model',       key: 'model' },
+    { label: 'Category',    key: 'bikeType' },
     { label: 'Year',        key: 'year' },
     { label: 'Engine CC',   key: 'engineCC', unit: 'cc' },
     { label: 'Mileage',     key: 'mileage',  unit: 'km' },
@@ -50,9 +56,82 @@ export class CompareComponent implements OnInit {
     { label: 'Listed Price',key: 'price' },
   ];
 
+  /** Step 1: Returns distinct bike models matching search query or filters */
+  getAvailableModels(slotIdx: number): string[] {
+    const q = this.searchQuery[slotIdx]?.trim().toLowerCase();
+    const brandFilter = this.selectedBrand[slotIdx]?.toLowerCase();
+    const categoryFilter = this.selectedCategory[slotIdx]?.toLowerCase();
+
+    const bikes = this.availableBikes().filter(b => {
+      if (brandFilter && b.brand.toLowerCase() !== brandFilter) return false;
+      if (categoryFilter && b.bikeType.toLowerCase() !== categoryFilter) return false;
+      if (q) {
+        const full = `${b.brand} ${b.model}`.toLowerCase();
+        return b.model.toLowerCase().includes(q) || b.brand.toLowerCase().includes(q) || full.includes(q);
+      }
+      return true;
+    });
+
+    const set = new Set(bikes.map(b => `${b.brand} ${b.model}`));
+    return Array.from(set).sort();
+  }
+
+  /** Step 2: Select a bike model */
+  selectModelForSlot(slotIdx: number, modelName: string): void {
+    this.selectedModel[slotIdx] = modelName;
+  }
+
+  /** Reset model selection to search again */
+  resetModelForSlot(slotIdx: number): void {
+    this.selectedModel[slotIdx] = '';
+    this.searchQuery[slotIdx] = '';
+  }
+
+  /** Step 3: Get bike listings matching the selected model */
+  getBikesForSelectedModel(slotIdx: number): Bike[] {
+    const model = this.selectedModel[slotIdx]?.toLowerCase();
+    if (!model) return [];
+
+    const selectedIds = this.slots().map(s => s.bike?.id).filter(Boolean) as number[];
+
+    return this.availableBikes().filter(b => {
+      if (selectedIds.includes(b.id)) return false;
+      const full = `${b.brand} ${b.model}`.toLowerCase();
+      return b.model.toLowerCase() === model || full === model || full.includes(model);
+    });
+  }
+
+  getFilteredBikes(slotIdx: number): Bike[] {
+    const selectedIds = this.slots().map(s => s.bike?.id).filter(Boolean) as number[];
+    const brandFilter = this.selectedBrand[slotIdx]?.toLowerCase();
+    const categoryFilter = this.selectedCategory[slotIdx]?.toLowerCase();
+    const q = this.searchQuery[slotIdx]?.trim().toLowerCase();
+
+    return this.availableBikes().filter(b => {
+      if (selectedIds.includes(b.id)) return false;
+      if (brandFilter && b.brand.toLowerCase() !== brandFilter) return false;
+      if (categoryFilter && b.bikeType.toLowerCase() !== categoryFilter) return false;
+      if (q) {
+        const titleMatch = b.title.toLowerCase().includes(q);
+        const brandMatch = b.brand.toLowerCase().includes(q);
+        const modelMatch = b.model.toLowerCase().includes(q);
+        const typeMatch = b.bikeType.toLowerCase().includes(q);
+        if (!titleMatch && !brandMatch && !modelMatch && !typeMatch) return false;
+      }
+      return true;
+    });
+  }
+
   onSlotSelectChange(slotIdx: number, event: Event): void {
     const id = Number((event.target as HTMLSelectElement).value);
-    if (id) this.loadBike(slotIdx, id);
+    if (id) this.selectBikeForSlot(slotIdx, id);
+  }
+
+  selectBikeForSlot(slotIdx: number, bikeId: number): void {
+    if (!bikeId) return;
+    this.searchQuery[slotIdx] = '';
+    this.selectedModel[slotIdx] = '';
+    this.loadBike(slotIdx, bikeId);
   }
 
   ngOnInit(): void {

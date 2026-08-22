@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of, forkJoin } from 'rxjs';
 import { map, catchError, tap } from 'rxjs/operators';
-import { Bike, User } from '../models/models';
+import { Bike, AdminBike, User } from '../models/models';
 import { MockDbService } from './mock-db.service';
 import { environment } from '../../environments/environment';
 
@@ -21,8 +21,19 @@ export class AdminService {
    * moderate", never "the request quietly failed".
    */
   getAllBikes(): Observable<Bike[]> {
-    return this.http.get<Bike[]>(this.bikesUrl).pipe(
-      map(bikes => bikes ?? [])
+    return this.http.get<Bike[]>(`${this.bikesUrl}/admin`).pipe(
+      map(bikes => bikes ?? []),
+      catchError(() => this.http.get<Bike[]>(this.bikesUrl).pipe(map(bikes => bikes ?? [])))
+    );
+  }
+
+  getBikeVerification(id: number): Observable<AdminBike> {
+    return this.http.get<AdminBike>(`${environment.apiUrl}/admin/bikes/${id}/verification`);
+  }
+
+  getSellerStats(): Observable<{ totalSellers: number; activeSellers: number; verifiedSellers: number; pendingVerificationSellers: number }> {
+    return this.http.get<any>(`${this.usersUrl}/seller-stats`).pipe(
+      catchError(() => of({ totalSellers: 0, activeSellers: 0, verifiedSellers: 0, pendingVerificationSellers: 0 }))
     );
   }
 
@@ -36,20 +47,23 @@ export class AdminService {
   getAdminDashboard(): Observable<any> {
     return forkJoin({
       users: this.getAllUsers(),
-      // The dashboard is a summary view, so a failed fetch degrades to zeroes
-      // rather than blanking the whole page.
-      bikes: this.getAllBikes().pipe(catchError(() => of([] as Bike[])))
+      bikes: this.getAllBikes().pipe(catchError(() => of([] as Bike[]))),
+      sellerStats: this.getSellerStats()
     }).pipe(
-      map(({ users, bikes }) => {
+      map(({ users, bikes, sellerStats }) => {
         const reports = this.db.getReports();
         const soldBikes = bikes.filter(b => b.status === 'Sold').length;
         const dealers = users.filter(u => u.role === 'Dealer').length;
+        const sellers = users.filter(u => u.role === 'Seller' || u.role === 'Dealer').length;
 
         return {
           metrics: {
             totalUsers: users.length,
             buyers: users.filter(u => u.role === 'Buyer').length,
-            sellers: users.filter(u => u.role === 'Seller').length,
+            sellers: sellerStats.totalSellers || sellers,
+            activeSellers: sellerStats.activeSellers || users.filter(u => (u.role === 'Seller' || u.role === 'Dealer') && u.status === 'Active').length,
+            verifiedSellers: sellerStats.verifiedSellers || users.filter(u => (u.role === 'Seller' || u.role === 'Dealer') && u.isVerified).length,
+            pendingVerificationSellers: sellerStats.pendingVerificationSellers || users.filter(u => (u.role === 'Seller' || u.role === 'Dealer') && !u.isVerified).length,
             dealers,
             totalListings: bikes.length,
             activeListings: bikes.filter(b => b.status === 'Active').length,

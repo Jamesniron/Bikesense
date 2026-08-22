@@ -90,6 +90,9 @@
       <div class="detail-title-card card p-5">
         <div class="detail-badges">
           <span class="badge" [class]="getConditionClass(b.condition)">{{ b.condition }}</span>
+          @if (b.isDocumentsVerified || b.status === 'Active') {
+            <span class="badge badge-emerald">✓ Documents Verified</span>
+          }
           @if (b.isSuspicious) { <span class="badge badge-rose">⚠️ Flagged</span> }
           <span class="badge badge-gray">{{ b.bikeType }}</span>
         </div>

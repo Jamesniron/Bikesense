@@ -42,6 +42,7 @@ namespace BikeSense.Api.Core.Entities
         // Vehicle identity documents
         public string? ChassisNumber { get; set; }
         public string? EngineNumber { get; set; }
+        public string? BikeBookImageUrl { get; set; }
 
         // Engagement counters surfaced on seller/admin dashboards
         public int Views { get; set; }

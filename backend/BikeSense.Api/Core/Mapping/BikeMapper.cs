@@ -63,6 +63,7 @@ namespace BikeSense.Api.Core.Mapping
                 SellerId = bike.SellerId,
                 SellerName = bike.Seller?.FullName ?? "Unknown Seller",
                 SellerPhone = bike.Seller?.PhoneNumber ?? "None Provided",
+                SellerCode = bike.Seller?.SellerCode ?? (bike.SellerId > 0 ? $"SLR-{bike.SellerId:D6}" : null),
                 IsSuspicious = bike.IsSuspicious,
                 CreatedDate = bike.CreatedDate,
                 ImageUrls = bike.BikeImages
@@ -70,12 +71,57 @@ namespace BikeSense.Api.Core.Mapping
                     .Select(img => ToAbsoluteUrl(img.ImageUrl, baseUrl))
                     .ToList(),
                 Status = bike.Status,
-                ChassisNumber = bike.ChassisNumber,
-                EngineNumber = bike.EngineNumber,
+                IsDocumentsVerified = bike.Status.Equals("Active", System.StringComparison.OrdinalIgnoreCase),
                 Views = bike.Views,
                 WishlistCount = bike.WishlistCount,
                 IsFeatured = bike.IsFeatured,
                 AdditionalFeatures = DeserializeFeatures(bike.AdditionalFeatures)
+            };
+        }
+
+        public static AdminBikeDto ToAdminDto(Bike bike, string? baseUrl = null)
+        {
+            var baseDto = ToDto(bike, baseUrl);
+            return new AdminBikeDto
+            {
+                Id = baseDto.Id,
+                Title = baseDto.Title,
+                Brand = baseDto.Brand,
+                Model = baseDto.Model,
+                Variant = baseDto.Variant,
+                BikeType = baseDto.BikeType,
+                Year = baseDto.Year,
+                RegYear = baseDto.RegYear,
+                Mileage = baseDto.Mileage,
+                EngineCC = baseDto.EngineCC,
+                FuelType = baseDto.FuelType,
+                Transmission = baseDto.Transmission,
+                Color = baseDto.Color,
+                Price = baseDto.Price,
+                Condition = baseDto.Condition,
+                OwnerCount = baseDto.OwnerCount,
+                Insurance = baseDto.Insurance,
+                Registration = baseDto.Registration,
+                ServiceHistory = baseDto.ServiceHistory,
+                AccidentHistory = baseDto.AccidentHistory,
+                Description = baseDto.Description,
+                Location = baseDto.Location,
+                SellerId = baseDto.SellerId,
+                SellerName = baseDto.SellerName,
+                SellerPhone = baseDto.SellerPhone,
+                SellerCode = baseDto.SellerCode,
+                IsSuspicious = baseDto.IsSuspicious,
+                CreatedDate = baseDto.CreatedDate,
+                ImageUrls = baseDto.ImageUrls,
+                Status = baseDto.Status,
+                IsDocumentsVerified = baseDto.IsDocumentsVerified,
+                Views = baseDto.Views,
+                WishlistCount = baseDto.WishlistCount,
+                IsFeatured = baseDto.IsFeatured,
+                AdditionalFeatures = baseDto.AdditionalFeatures,
+                ChassisNumber = bike.ChassisNumber,
+                EngineNumber = bike.EngineNumber,
+                BikeBookImageUrl = ToAbsoluteUrl(bike.BikeBookImageUrl ?? "", baseUrl)
             };
         }
 

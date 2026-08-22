@@ -4,12 +4,13 @@ import { RouterLink } from '@angular/router';
 import { BuyerService } from '../../services/buyer.service';
 import { NotificationService } from '../../services/notification.service';
 import { AuthService } from '../../services/auth.service';
-import { Bike, Notification } from '../../models/models';
+import { Notification, SellerPublicInfo } from '../../models/models';
+import { SellerOverviewComponent } from './seller-overview/seller-overview.component';
 
 @Component({
   selector: 'app-buyer-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, SellerOverviewComponent],
   templateUrl: './buyer-dashboard.html',
   styleUrl: './buyer-dashboard.css'
 })
@@ -21,6 +22,7 @@ export class BuyerDashboardComponent implements OnInit {
   loading = signal(true);
   dashboardData = signal<any>(null);
   notifications = signal<Notification[]>([]);
+  publicSellers = signal<SellerPublicInfo[]>([]);
 
   ngOnInit(): void {
     const userId = this.auth.currentUser()?.userId || 4; // Mock buyer ID
@@ -31,6 +33,11 @@ export class BuyerDashboardComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => this.loading.set(false)
+    });
+
+    this.buyerService.getPublicSellers().subscribe({
+      next: (sellers) => this.publicSellers.set(sellers),
+      error: () => this.publicSellers.set([])
     });
 
     this.notificationService.getNotifications(userId).subscribe({

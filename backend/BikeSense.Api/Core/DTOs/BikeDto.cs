@@ -30,13 +30,13 @@ namespace BikeSense.Api.Core.DTOs
         public int SellerId { get; set; }
         public string SellerName { get; set; } = string.Empty;
         public string SellerPhone { get; set; } = string.Empty;
+        public string? SellerCode { get; set; }
         public bool IsSuspicious { get; set; }
         public DateTime CreatedDate { get; set; }
         public List<string> ImageUrls { get; set; } = new List<string>();
 
         public string Status { get; set; } = "Pending";
-        public string? ChassisNumber { get; set; }
-        public string? EngineNumber { get; set; }
+        public bool IsDocumentsVerified { get; set; }
         public int Views { get; set; }
         public int WishlistCount { get; set; }
         public bool IsFeatured { get; set; }

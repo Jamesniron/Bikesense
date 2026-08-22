@@ -22,6 +22,7 @@ namespace BikeSense.Api.Infrastructure.Repositories
             return await _context.Users
                 .Include(u => u.Roles)
                 .Include(u => u.DealerMetric)
+                .Include(u => u.Bikes)
                 .FirstOrDefaultAsync(u => u.Id == id);
         }
 
@@ -30,6 +31,7 @@ namespace BikeSense.Api.Infrastructure.Repositories
             return await _context.Users
                 .Include(u => u.Roles)
                 .Include(u => u.DealerMetric)
+                .Include(u => u.Bikes)
                 .FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower());
         }
 
@@ -37,6 +39,7 @@ namespace BikeSense.Api.Infrastructure.Repositories
         {
             return await _context.Users
                 .Include(u => u.Roles)
+                .Include(u => u.Bikes)
                 .OrderBy(u => u.Id)
                 .ToListAsync();
         }

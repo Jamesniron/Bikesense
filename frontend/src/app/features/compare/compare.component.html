@@ -13,17 +13,56 @@
       @for (slot of slots(); let i = $index; track i) {
         <div class="slot-selector" [class.filled]="!!slot.bike">
           @if (!slot.bike && !slot.loading) {
-            <div class="slot-empty card p-6">
-              <div class="slot-empty-icon">🏍️</div>
-              <h4>Slot {{ i + 1 }}</h4>
-              <p>Select a motorcycle to compare</p>
-              <select class="form-control mt-3" [id]="'slot-select-' + i"
-                      (change)="onSlotSelectChange(i, $event)">
-                <option value="">Choose a bike...</option>
-                @for (b of availableBikes(); track b.id) {
-                  <option [value]="b.id">{{ b.brand }} {{ b.model }} {{ b.year }}</option>
-                }
-              </select>
+            <div class="slot-empty card p-5">
+              <div class="slot-empty-icon mb-2">🔍</div>
+              <h4 class="font-bold text-sm">Slot {{ i + 1 }}</h4>
+              <p class="text-xs text-muted mb-3">Search or filter available bikes</p>
+
+              <!-- Model Search Input -->
+              <input type="text" class="form-control form-control-sm mb-2" [id]="'slot-search-' + i"
+                     placeholder="Type Bike Model (e.g. Yamaha FZ)..." [(ngModel)]="searchQuery[i]" />
+
+              @if (!selectedModel[i]) {
+                <!-- STEP 1: Select Model First -->
+                <div class="model-selection-area my-2">
+                  <div class="text-[11px] font-semibold text-muted mb-1 text-left">Select Bike Model:</div>
+                  @if (getAvailableModels(i).length === 0) {
+                    <div class="text-xs text-muted text-center py-2 italic">Type bike model name above...</div>
+                  } @else {
+                    <div class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-1 border border-divider rounded">
+                      @for (m of getAvailableModels(i); track m) {
+                        <button type="button" class="btn btn-outline btn-xs font-semibold text-[11px]" (click)="selectModelForSlot(i, m)">
+                          🏍️ {{ m }}
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              } @else {
+                <!-- STEP 2: Display Matching Bikes for Selected Model -->
+                <div class="model-matching-bikes-area my-2 text-left">
+                  <div class="flex justify-between items-center mb-2 pb-1 border-b border-divider">
+                    <span class="badge badge-cyan text-xs">Model: {{ selectedModel[i] }}</span>
+                    <button type="button" class="btn btn-ghost btn-xs text-cyan hover:underline p-0" (click)="resetModelForSlot(i)">Change Model ✎</button>
+                  </div>
+
+                  <div class="text-[11px] font-bold text-muted mb-1.5">Matching Available Listings:</div>
+                  @if (getBikesForSelectedModel(i).length === 0) {
+                    <div class="text-xs text-muted text-center py-2 italic">No active listings for {{ selectedModel[i] }}.</div>
+                  } @else {
+                    <div class="flex flex-col gap-1.5 max-h-48 overflow-y-auto">
+                      @for (b of getBikesForSelectedModel(i); track b.id) {
+                        <button type="button" 
+                                class="btn btn-outline btn-xs text-left justify-between flex items-center p-2 hover:border-cyan" 
+                                (click)="selectBikeForSlot(i, b.id)">
+                          <span>{{ b.brand }} {{ b.model }} &middot; {{ b.year }}</span>
+                          <span class="font-bold text-cyan ml-2">{{ formatPrice(b.price) }}</span>
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              }
             </div>
           }
           @if (slot.loading) {

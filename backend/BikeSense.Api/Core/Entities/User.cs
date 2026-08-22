@@ -18,6 +18,9 @@ namespace BikeSense.Api.Core.Entities
         // Admin moderation: Active / Suspended
         public string Status { get; set; } = "Active";
 
+        // Unique seller code (e.g. SLR-000001)
+        public string? SellerCode { get; set; }
+
         // Local (offline) password recovery — no email transport in this deployment
         public string? SecurityQuestion { get; set; }
         public string? SecurityAnswerHash { get; set; }

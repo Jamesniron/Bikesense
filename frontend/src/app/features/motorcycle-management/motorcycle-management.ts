@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { AdminService } from '../../services/admin.service';
 import { ToastService } from '../../services/toast.service';
 import { DialogService } from '../../services/dialog.service';
-import { Bike } from '../../models/models';
+import { AdminBike } from '../../models/models';
 
 @Component({
   selector: 'app-motorcycle-management',
@@ -18,7 +18,7 @@ export class MotorcycleManagementComponent implements OnInit {
   private toast = inject(ToastService);
   private dialog = inject(DialogService);
 
-  private allBikes = signal<Bike[]>([]);
+  private allBikes = signal<AdminBike[]>([]);
   loading = signal(true);
   loadError = signal('');
   currentTab = signal<string>('All');
@@ -63,7 +63,7 @@ export class MotorcycleManagementComponent implements OnInit {
     });
   }
 
-  async approveBike(bike: Bike): Promise<void> {
+  async approveBike(bike: AdminBike): Promise<void> {
     const confirm = await this.dialog.confirm({
       title: 'Approve Listing',
       message: `Approve the listing "${bike.title}"?`,
@@ -81,7 +81,7 @@ export class MotorcycleManagementComponent implements OnInit {
     }
   }
 
-  async rejectBike(bike: Bike): Promise<void> {
+  async rejectBike(bike: AdminBike): Promise<void> {
     const confirm = await this.dialog.confirm({
       title: 'Reject Listing',
       message: `Reject the listing "${bike.title}"?`,
@@ -101,7 +101,7 @@ export class MotorcycleManagementComponent implements OnInit {
   }
 
   /** Permanently removes the listing and its images from the database. */
-  async deleteBike(bike: Bike): Promise<void> {
+  async deleteBike(bike: AdminBike): Promise<void> {
     const confirm = await this.dialog.confirm({
       title: 'Delete Listing?',
       message: `Permanently delete "${bike.title}"? This removes it for the seller and all buyers. This action CANNOT be undone.`,
